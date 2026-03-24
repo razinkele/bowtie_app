@@ -254,7 +254,24 @@ Add `connection_review_ui()` and `connection_review_server()` with reactive stat
 
 Append to the module file. The server manages `reactiveValues`, initializes from `enabled=FALSE` connections, computes keys, renders progress dashboard, and returns the plain list interface.
 
-Key implementation detail: `set_review_state_fn` must use `isolate(conn_keys())` since it's called from a non-reactive context:
+Key implementation details:
+
+**a) `enabled=FALSE` → rejected initialization:** Add an observer that seeds `review_state$rejected` from `enabled=FALSE` connections when the module first receives data:
+
+```r
+    # Seed rejected from enabled=FALSE connections (from prior disabled_connections)
+    observe({
+      conn <- connections_reactive()
+      keys <- conn_keys()
+      if (is.null(conn) || length(keys) == 0) return()
+      disabled_keys <- keys[!conn$enabled]
+      if (length(disabled_keys) > 0) {
+        review_state$rejected <- union(isolate(review_state$rejected), disabled_keys)
+      }
+    }) |> bindEvent(connections_reactive(), once = TRUE)
+```
+
+**b) `set_review_state_fn` must use `isolate(conn_keys())`** since it's called from a non-reactive context:
 
 ```r
     set_review_state_fn <- function(saved) {
@@ -373,11 +390,13 @@ For each batch in `CONN_REVIEW_BATCHES`:
         # Pagination controls
         pagination <- if (total_pages > 1) {
           div(class = "d-flex justify-content-between align-items-center mt-2",
-            actionButton(ns(paste0("page_prev_", batch_def$key)), icon("arrow-left"),
-                        class = "btn-outline-secondary btn-sm", disabled = (page <= 1)),
+            if (page > 1) actionButton(ns(paste0("page_prev_", batch_def$key)), icon("arrow-left"),
+                        class = "btn-outline-secondary btn-sm")
+            else tags$button(class = "btn btn-outline-secondary btn-sm", disabled = "disabled", icon("arrow-left")),
             tags$span(paste("Page", page, "of", total_pages)),
-            actionButton(ns(paste0("page_next_", batch_def$key)), icon("arrow-right"),
-                        class = "btn-outline-secondary btn-sm", disabled = (page >= total_pages))
+            if (page < total_pages) actionButton(ns(paste0("page_next_", batch_def$key)), icon("arrow-right"),
+                        class = "btn-outline-secondary btn-sm")
+            else tags$button(class = "btn btn-outline-secondary btn-sm", disabled = "disabled", icon("arrow-right"))
           )
         }
 
@@ -437,63 +456,86 @@ Add all approve/reject/batch/pagination handlers and auto-scroll JS.
 
 - [ ] **Step 2: Add dynamic event handler registration**
 
-Use `observe` + `lapply` pattern over current connection keys to register approve/reject handlers. When approved: read slider values, store in `amended_data`, add key to `approved`, remove from `rejected`, trigger auto-scroll to next pending. When rejected: add to `rejected`, remove from `approved`, trigger auto-scroll.
+Use a SINGLE `observeEvent` on a unified `Shiny.setInputValue` pattern (same as delete buttons) instead of `observe` + `lapply` + `observeEvent` which would accumulate duplicate handlers on re-render. Each card's approve/reject buttons use `onclick` JS to fire a shared input.
+
+**Card buttons use onclick JS (update `build_connection_card` in Task 1):**
+```r
+# In build_connection_card, replace actionButton approve/reject with raw HTML buttons:
+tags$div(class = "d-flex gap-2 mt-2",
+  tags$button(class = if (status == "approved") "btn btn-success btn-sm" else "btn btn-outline-success btn-sm",
+    onclick = sprintf("Shiny.setInputValue('%sapprove_card', {key: '%s', nonce: Math.random()})",
+                     ns(""), safe_key),
+    icon("check"), " Approve"),
+  tags$button(class = if (status == "rejected") "btn btn-danger btn-sm" else "btn btn-outline-danger btn-sm",
+    onclick = sprintf("Shiny.setInputValue('%sreject_card', {key: '%s', nonce: Math.random()})",
+                     ns(""), safe_key),
+    icon("times"), " Reject")
+)
+```
+
+**Single approve handler (no accumulation):**
+```r
+    observeEvent(input$approve_card, {
+      info <- input$approve_card
+      req(info$key)
+      k <- info$key
+      safe_k <- safe_dom_id(k)
+
+      # Read slider values
+      lik <- input[[paste0("lik_", safe_k)]] %||% 3L
+      sev <- input[[paste0("sev_", safe_k)]] %||% 3L
+      conf <- input[[paste0("conf_", safe_k)]] %||% 3L
+      notes <- substr(input[[paste0("notes_", safe_k)]] %||% "", 1, 500)
+
+      review_state$amended_data[[k]] <- list(
+        likelihood = lik, severity = sev, confidence = conf, notes = notes)
+      review_state$approved <- union(review_state$approved, k)
+      review_state$rejected <- setdiff(review_state$rejected, k)
+
+      # Auto-scroll to next pending in same batch (with cross-page support)
+      scroll_to_next_pending(k, review_state, connections_reactive, conn_keys, ns)
+    })
+
+    # Single reject handler
+    observeEvent(input$reject_card, {
+      info <- input$reject_card
+      req(info$key)
+      k <- info$key
+      review_state$rejected <- union(review_state$rejected, k)
+      review_state$approved <- setdiff(review_state$approved, k)
+      scroll_to_next_pending(k, review_state, connections_reactive, conn_keys, ns)
+    })
+```
+
+- [ ] **Step 2b: Add scroll_to_next_pending helper with cross-page support**
 
 ```r
-    # Register individual approve/reject handlers dynamically
-    observe({
-      conn <- connections_reactive()
-      keys <- conn_keys()
-      if (length(keys) == 0) return()
+    # Helper: scroll to next pending card, advancing page if needed
+    scroll_to_next_pending <- function(current_key, rv, conn_rx, keys_rx, ns_fn) {
+      all_keys <- isolate(keys_rx())
+      conn_data <- isolate(conn_rx())
+      if (is.null(conn_data) || length(all_keys) == 0) return()
 
-      lapply(keys, function(k) {
-        safe_k <- safe_dom_id(k)
+      batch_type <- conn_data$type[all_keys == current_key][1]
+      batch_keys <- all_keys[conn_data$type == batch_type]
+      pending <- setdiff(batch_keys, c(rv$approved, rv$rejected))
 
-        observeEvent(input[[paste0("approve_", safe_k)]], {
-          # Read slider values
-          lik <- input[[paste0("lik_", safe_k)]] %||% 3L
-          sev <- input[[paste0("sev_", safe_k)]] %||% 3L
-          conf <- input[[paste0("conf_", safe_k)]] %||% 3L
-          notes <- substr(input[[paste0("notes_", safe_k)]] %||% "", 1, 500)
-
-          review_state$amended_data[[k]] <- list(
-            likelihood = lik, severity = sev, confidence = conf, notes = notes)
-          review_state$approved <- union(review_state$approved, k)
-          review_state$rejected <- setdiff(review_state$rejected, k)
-
-          # Auto-scroll to next pending in same batch
-          all_keys <- isolate(conn_keys())
-          conn_data <- isolate(connections_reactive())
-          batch_type <- conn_data$type[all_keys == k][1]
-          batch_keys <- all_keys[conn_data$type == batch_type]
-          pending <- setdiff(batch_keys, c(review_state$approved, review_state$rejected))
-          if (length(pending) > 0) {
-            next_id <- ns(paste0("card_", safe_dom_id(pending[1])))
-            shinyjs::runjs(sprintf("window._connScrollTo('%s');", next_id))
-          } else {
-            notify_info(paste("Batch complete!"), duration = 2)
-          }
-        }, ignoreInit = TRUE)
-
-        observeEvent(input[[paste0("reject_", safe_k)]], {
-          review_state$rejected <- union(review_state$rejected, k)
-          review_state$approved <- setdiff(review_state$approved, k)
-
-          # Auto-scroll same logic
-          all_keys <- isolate(conn_keys())
-          conn_data <- isolate(connections_reactive())
-          batch_type <- conn_data$type[all_keys == k][1]
-          batch_keys <- all_keys[conn_data$type == batch_type]
-          pending <- setdiff(batch_keys, c(review_state$approved, review_state$rejected))
-          if (length(pending) > 0) {
-            next_id <- ns(paste0("card_", safe_dom_id(pending[1])))
-            shinyjs::runjs(sprintf("window._connScrollTo('%s');", next_id))
-          } else {
-            notify_info("Batch complete!", duration = 2)
-          }
-        }, ignoreInit = TRUE)
-      })
-    }) |> bindEvent(connections_reactive())
+      if (length(pending) > 0) {
+        next_key <- pending[1]
+        # Check if next pending is on current page
+        next_idx <- which(batch_keys == next_key)
+        current_page <- rv$current_page[[batch_type]] %||% 1
+        next_page <- ceiling(next_idx / CARDS_PER_PAGE)
+        if (next_page != current_page) {
+          rv$current_page[[batch_type]] <- next_page  # Advance page (triggers re-render)
+        }
+        # Scroll after render delay
+        next_id <- ns_fn(paste0("card_", safe_dom_id(next_key)))
+        shinyjs::runjs(sprintf("setTimeout(function() { window._connScrollTo('%s'); }, 300);", next_id))
+      } else {
+        notify_info("Batch complete!", duration = 2)
+      }
+    }
 ```
 
 - [ ] **Step 3: Add batch approve/reject and approve-all-remaining handlers**
@@ -718,6 +760,11 @@ In `guided_workflow_export.R`, after References sheet (~line 228), add:
         } else NULL
       }, error = function(e) NULL)
       if (!is.null(conn_props) && is.data.frame(conn_props) && nrow(conn_props) > 0) {
+        # Sanitize notes field against Excel formula injection
+        if ("notes" %in% names(conn_props)) {
+          conn_props$notes <- ifelse(grepl("^[=+\\-@\t]", conn_props$notes),
+                                     paste0("'", conn_props$notes), conn_props$notes)
+        }
         addWorksheet(wb, "Connection Risk Assessment")
         writeData(wb, "Connection Risk Assessment", conn_props)
       }
