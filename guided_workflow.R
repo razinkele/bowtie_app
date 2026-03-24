@@ -2541,8 +2541,31 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     row <- input$review_connections_table_rows_selected
     if (!is.null(row) && row > 0) {
       conn <- review_connections_data()
-      if (row <= nrow(conn)) {
-        conn$enabled[row] <- !conn$enabled[row]
+
+      # Map filtered row index to original data row
+      filter_type <- input$connection_type_filter
+      if (!is.null(filter_type) && filter_type != "All") {
+        type_map <- c(
+          "Activity -> Pressure" = "activity_pressure",
+          "Control -> Pressure" = "control_pressure",
+          "Consequence -> Protective" = "consequence_protective"
+        )
+        if (filter_type %in% names(type_map)) {
+          filtered_indices <- which(conn$type == type_map[[filter_type]])
+          if (row <= length(filtered_indices)) {
+            actual_row <- filtered_indices[row]
+          } else {
+            return()
+          }
+        } else {
+          actual_row <- row
+        }
+      } else {
+        actual_row <- row
+      }
+
+      if (actual_row <= nrow(conn)) {
+        conn$enabled[actual_row] <- !conn$enabled[actual_row]
         review_connections_data(conn)
       }
     }
