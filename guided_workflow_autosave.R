@@ -220,6 +220,7 @@ init_workflow_autosave <- function(input, output, session, workflow_state) {
     tryCatch({
       if (requireNamespace("jsonlite", quietly = TRUE)) {
         restored <- jsonlite::fromJSON(input$restored_workflow_state, simplifyVector = FALSE)
+        restored <- normalize_workflow_state(restored)
 
         # Validate restored state
         if (is.list(restored) && "current_step" %in% names(restored)) {
@@ -258,6 +259,7 @@ init_workflow_autosave <- function(input, output, session, workflow_state) {
     tryCatch({
       if (requireNamespace("jsonlite", quietly = TRUE)) {
         restored <- jsonlite::fromJSON(input$restored_workflow_state, simplifyVector = FALSE)
+        restored <- normalize_workflow_state(restored)
 
         # Convert list back to proper structure
         restored_state <- init_workflow_state()  # Start with default

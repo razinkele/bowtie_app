@@ -584,6 +584,36 @@ init_workflow_state <- function() {
   )
 }
 
+#' Normalize workflow state types after JSON restore
+#' jsonlite::fromJSON with simplifyVector=FALSE converts vectors to lists
+#' @param state Workflow state list (possibly with list-typed fields)
+#' @return State with normalized types
+normalize_workflow_state <- function(state) {
+  if (!is.null(state$project_data)) {
+    pd <- state$project_data
+    for (field in c("activities", "pressures", "preventive_controls",
+                     "consequences", "protective_controls", "escalation_factors")) {
+      if (!is.null(pd[[field]])) {
+        pd[[field]] <- as.character(unlist(pd[[field]]))
+      }
+    }
+    # Normalize string fields
+    for (field in c("project_name", "project_location", "project_type",
+                     "project_description", "problem_statement", "problem_category",
+                     "problem_details", "problem_scale", "problem_urgency")) {
+      if (!is.null(pd[[field]]) && is.list(pd[[field]])) {
+        pd[[field]] <- as.character(pd[[field]][[1]])
+      }
+    }
+    state$project_data <- pd
+  }
+  # Normalize completed_steps
+  if (!is.null(state$completed_steps)) {
+    state$completed_steps <- as.numeric(unlist(state$completed_steps))
+  }
+  state
+}
+
 #' Update workflow progress
 #' @param state Current workflow state
 #' @param step_number Step number to update to
