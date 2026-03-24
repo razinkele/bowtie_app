@@ -825,10 +825,41 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     workflow_state(state)
   })
   
+  # Helper: persist current step's reactiveVal data into workflow state
+  persist_current_step_data <- function(state) {
+    current <- state$current_step
+    if (current == 3) {
+      state$project_data$activities <- as.character(selected_activities())
+      state$project_data$pressures <- as.character(selected_pressures())
+      conn <- tryCatch(activity_pressure_connections(), error = function(e) NULL)
+      if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+        state$project_data$connections_act_pres <- conn
+      }
+    } else if (current == 4) {
+      state$project_data$preventive_controls <- as.character(selected_preventive_controls())
+      conn <- tryCatch(preventive_control_links(), error = function(e) NULL)
+      if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+        state$project_data$connections_ctrl_pres <- conn
+      }
+    } else if (current == 5) {
+      state$project_data$consequences <- as.character(selected_consequences())
+    } else if (current == 6) {
+      state$project_data$protective_controls <- as.character(selected_protective_controls())
+      conn <- tryCatch(consequence_protective_links(), error = function(e) NULL)
+      if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+        state$project_data$connections_cons_prot <- conn
+      }
+    } else if (current == 7) {
+      state$project_data$escalation_factors <- as.character(selected_escalation_factors())
+    }
+    state
+  }
+
   # Handle "Previous" button click
   observeEvent(input$prev_step, {
     state <- workflow_state()
     if (state$current_step > 1) {
+      state <- persist_current_step_data(state)
       state$current_step <- state$current_step - 1
       workflow_state(state)
     }
@@ -838,9 +869,10 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
   observeEvent(input$goto_step, {
     state <- workflow_state()
     target_step <- as.numeric(input$goto_step)
-    
+
     # Allow navigation only to completed steps or current step
     if (target_step <= state$current_step || target_step - 1 %in% state$completed_steps) {
+      state <- persist_current_step_data(state)
       state$current_step <- target_step
       workflow_state(state)
     } else {
@@ -1015,9 +1047,8 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
         activities <- as.character(state$project_data$activities)
         log_debug(paste("[STATE SYNC] Loading", length(activities), "activities from state:", paste(activities, collapse = ", ")))
         selected_activities(activities)
-      } else {
-        log_debug("[STATE SYNC] No activities in state - clearing list")
-        selected_activities(list())
+      } else if (length(selected_activities()) == 0) {
+        log_debug("[STATE SYNC] No activities in state and reactiveVal empty - keeping empty")
       }
 
       # Load pressures from state if available
@@ -1026,9 +1057,8 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
         pressures <- as.character(state$project_data$pressures)
         log_debug(paste("[STATE SYNC] Loading", length(pressures), "pressures from state:", paste(pressures, collapse = ", ")))
         selected_pressures(pressures)
-      } else {
-        log_debug("[STATE SYNC] No pressures in state - clearing list")
-        selected_pressures(list())
+      } else if (length(selected_pressures()) == 0) {
+        log_debug("[STATE SYNC] No pressures in state and reactiveVal empty - keeping empty")
       }
 
       log_debug("[STATE SYNC] State sync completed. NOT touching input fields.")
@@ -1262,8 +1292,8 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
         if (!is.null(state$project_data[[state_key]]) &&
             length(state$project_data[[state_key]]) > 0) {
           reactive_selected(as.character(state$project_data[[state_key]]))
-        } else {
-          reactive_selected(list())
+        } else if (length(reactive_selected()) == 0) {
+          # Don't clear if reactiveVal already has data not yet persisted to state
         }
       }
     })
@@ -1571,8 +1601,8 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
       if (!is.null(state$project_data$escalation_factors) && length(state$project_data$escalation_factors) > 0) {
         factors <- as.character(state$project_data$escalation_factors)
         selected_escalation_factors(factors)
-      } else {
-        selected_escalation_factors(list())
+      } else if (length(selected_escalation_factors()) == 0) {
+        # Don't clear if reactiveVal already has data not yet persisted to state
       }
 
       # Load custom entries from state if available
