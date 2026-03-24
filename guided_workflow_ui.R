@@ -17,7 +17,7 @@
 # =============================================================================
 
 # Progress tracker UI
-workflow_progress_ui <- function(state, current_lang = "en") {
+workflow_progress_ui <- function(state, current_lang = "en", ns = NULL) {
   progress_percentage <- state$progress_percentage
   current_step <- state$current_step
   total_steps <- state$total_steps
@@ -45,6 +45,12 @@ workflow_progress_ui <- function(state, current_lang = "en") {
                               estimate_remaining_time(state), t("gw_minutes", current_lang)))
                  } else {
                    tags$small(t("gw_estimated_total", current_lang))
+                 },
+                 if (!is.null(ns)) {
+                   div(class = "text-muted small text-end",
+                     icon("save"), " ",
+                     uiOutput(ns("autosave_status"), inline = TRUE)
+                   )
                  }
              )
       )

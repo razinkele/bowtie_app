@@ -591,6 +591,15 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
   autosave_enabled <- autosave_result$autosave_enabled
   compute_state_hash <- autosave_result$compute_state_hash
 
+  output$autosave_status <- renderUI({
+    hash <- last_saved_hash()
+    if (!is.null(hash) && nchar(hash) > 0) {
+      tags$span(class = "text-success", paste("Saved", format(Sys.time(), "%H:%M")))
+    } else {
+      tags$span(class = "text-muted", "Not saved yet")
+    }
+  })
+
   # =============================================================================
   # AI-POWERED SUGGESTIONS INITIALIZATION
   # =============================================================================
@@ -631,7 +640,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     progress_state <- progress_state_reactive()
     req(progress_state)
     # Build a minimal state-like list for the UI function
-    workflow_progress_ui(progress_state, lang())
+    workflow_progress_ui(progress_state, lang(), ns = ns)
   })
 
   # Render steps sidebar
