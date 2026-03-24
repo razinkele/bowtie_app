@@ -513,7 +513,8 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
                                    ai_methods = reactive({c("jaccard")}),
                                    ai_max_suggestions = reactive({5})) {
   moduleServer(id, function(input, output, session) {
-    
+    ns <- session$ns
+
     # =============================================================================
     # INITIALIZATION & REACTIVE STATE
     # =============================================================================
