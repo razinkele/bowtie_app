@@ -132,17 +132,11 @@ generate_step1_ui <- function(session = NULL, current_lang = "en") {
                label = t("gw_assessment_type", current_lang),
                choices = if (current_lang == "fr") {
                  c("Marin" = "marine",
-                   "Terrestre" = "terrestrial",
                    "Eau douce" = "freshwater",
-                   "Urbain" = "urban",
-                   "Climat" = "climate",
                    "Personnalis\u00e9" = "custom")
                } else {
                  c("Marine" = "marine",
-                   "Terrestrial" = "terrestrial",
                    "Freshwater" = "freshwater",
-                   "Urban" = "urban",
-                   "Climate" = "climate",
                    "Custom" = "custom")
                },
                required = TRUE,

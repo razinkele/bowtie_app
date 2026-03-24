@@ -140,34 +140,47 @@ report_generation_module_server <- function(input, output, session, currentData,
   output$downloadPDF <- downloadHandler(
     filename = function() {
       title <- input$report_title %||% "Environmental_Risk_Analysis_Report"
-      paste0(gsub(" ", "_", title), "_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".html")
+      paste0(gsub(" ", "_", title), "_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".pdf")
     },
     content = function(file) {
       data <- currentData()
 
       if (is.null(data) || nrow(data) == 0) {
-        writeLines("<html><body><h1>No data available</h1><p>Please load or generate data before generating a report.</p></body></html>", file)
+        writeLines("No data available. Please load or generate data before generating a report.", file)
         return()
       }
 
       tryCatch({
         content <- build_report_content(data, "pdf")
         html_content <- generate_html_report(content, data)
-        # Add print-friendly CSS for PDF printing from browser
+        # Add print-friendly CSS
         html_content <- sub("</style>",
           paste0("@media print { body { background: white !important; } ",
                  ".container { box-shadow: none !important; } ",
                  "@page { margin: 1cm; } }\n</style>"),
           html_content)
-        writeLines(html_content, file)
+
+        # Try webshot2 for actual PDF conversion
+        if (requireNamespace("webshot2", quietly = TRUE)) {
+          temp_html <- tempfile(fileext = ".html")
+          writeLines(html_content, temp_html)
+          tryCatch({
+            webshot2::webshot(temp_html, file, delay = 2, vwidth = 900, vheight = 1200)
+          }, error = function(e) {
+            log_error(paste("PDF conversion failed, saving as HTML:", e$message))
+            writeLines(html_content, file)
+          })
+        } else {
+          # Fallback: save as HTML (browser can print-to-PDF)
+          writeLines(html_content, file)
+        }
 
         report_content(content)
         report_generated(TRUE)
       }, error = function(e) {
-        writeLines(paste("<html><body><h1>Report Generation Error</h1><p>", e$message, "</p></body></html>"), file)
+        writeLines(paste("Report Generation Error:", e$message), file)
       })
-    },
-    contentType = "text/html"
+    }
   )
 
   # ===========================================================================
@@ -177,7 +190,7 @@ report_generation_module_server <- function(input, output, session, currentData,
   output$downloadWord <- downloadHandler(
     filename = function() {
       title <- input$report_title %||% "Environmental_Risk_Analysis_Report"
-      paste0(gsub(" ", "_", title), "_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".txt")
+      paste0(gsub(" ", "_", title), "_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".docx")
     },
     content = function(file) {
       data <- currentData()
@@ -189,16 +202,48 @@ report_generation_module_server <- function(input, output, session, currentData,
 
       tryCatch({
         content <- build_report_content(data, "text")
-        text_content <- generate_text_report(content, data)
-        writeLines(text_content, file)
+
+        # Try to create actual Word doc using officer package
+        if (requireNamespace("officer", quietly = TRUE)) {
+          doc <- officer::read_docx()
+          doc <- officer::body_add_par(doc, content$title, style = "heading 1")
+          doc <- officer::body_add_par(doc, paste("Generated:", format(Sys.time(), "%Y-%m-%d %H:%M")))
+          doc <- officer::body_add_par(doc, "")
+
+          # Add sections from content
+          if (!is.null(content$sections)) {
+            for (section in content$sections) {
+              doc <- officer::body_add_par(doc, section$title, style = "heading 2")
+              if (!is.null(section$text)) {
+                for (line in section$text) {
+                  doc <- officer::body_add_par(doc, line)
+                }
+              }
+            }
+          }
+
+          # Add data summary
+          doc <- officer::body_add_par(doc, "Data Summary", style = "heading 2")
+          doc <- officer::body_add_par(doc, paste("Total scenarios:", nrow(data)))
+          doc <- officer::body_add_par(doc, paste("Activities:", length(unique(data$Activity))))
+          doc <- officer::body_add_par(doc, paste("Pressures:", length(unique(data$Pressure))))
+
+          print(doc, target = file)
+        } else {
+          # Fallback: generate HTML that Word can open (save as .docx anyway)
+          html_content <- generate_html_report(content, data)
+          writeLines(html_content, file)
+        }
 
         report_content(content)
         report_generated(TRUE)
       }, error = function(e) {
-        writeLines(paste("Report Generation Error:", e$message), file)
+        log_error(paste("Word export error:", e$message))
+        # Fallback to text
+        text_content <- generate_text_report(content, data)
+        writeLines(text_content, file)
       })
-    },
-    contentType = "text/plain"
+    }
   )
 
   # ===========================================================================

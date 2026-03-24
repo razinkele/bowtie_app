@@ -45,8 +45,8 @@ create_ai_suggestions_ui <- function(ns, suggestion_type, title = "AI Suggestion
             id = ns(paste0("suggestion_status_", suggestion_type)),
             class = "alert alert-info",
             style = "margin-bottom: 10px; padding: 8px 12px;",
-            tags$i(class = "fas fa-info-circle"),
-            " Select items on the left to get AI-powered suggestions"
+            tags$i(class = "fas fa-wrench"),
+            tags$strong(" Work in Progress"), " — AI-powered suggestions are under development"
           ),
 
           # Loading indicator
