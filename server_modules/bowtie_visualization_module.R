@@ -165,13 +165,23 @@ bowtie_visualization_module_server <- function(input, output, session, getCurren
   observeEvent(input$fullscreenBowtie, {
     shinyjs::runjs("
       var el = document.getElementById('bowtie-diagram-container');
-      if (!document.fullscreenElement) {
-        el.requestFullscreen().then(function() {
-          el.style.background = 'white';
-          el.style.padding = '10px';
-        });
+      if (!el) return;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        var rfs = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (rfs) {
+          rfs.call(el).then(function() {
+            el.style.background = 'white';
+            el.style.padding = '10px';
+            el.style.overflow = 'auto';
+          }).catch(function(err) {
+            console.warn('Fullscreen failed:', err.message);
+          });
+        }
       } else {
-        document.exitFullscreen();
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        el.style.background = '';
+        el.style.padding = '';
+        el.style.overflow = '';
       }
     ")
   })
