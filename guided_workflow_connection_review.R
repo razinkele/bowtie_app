@@ -93,4 +93,139 @@ build_connection_card <- function(conn_row, key, ns, status = "pending",
   )
 }
 
-if (exists("bowtie_log")) bowtie_log("Connection review module helpers loaded", level = "debug")
+connection_review_ui <- function(id) {
+  ns <- NS(id)
+  tagList(
+    uiOutput(ns("review_progress_dashboard")),
+    uiOutput(ns("review_batch_tabs"))
+  )
+}
+
+connection_review_server <- function(id, connections_reactive, element_selections_reactive) {
+  moduleServer(id, function(input, output, session) {
+    ns <- session$ns
+
+    review_state <- reactiveValues(
+      approved = character(0),
+      rejected = character(0),
+      amended_data = list(),
+      current_page = list()
+    )
+
+    conn_keys <- reactive({
+      conn <- connections_reactive()
+      if (is.null(conn) || nrow(conn) == 0) return(character(0))
+      mapply(make_connection_key, conn$from, conn$to, conn$type, USE.NAMES = FALSE)
+    })
+
+    # Seed rejected from enabled=FALSE connections (from prior disabled_connections)
+    observe({
+      conn <- connections_reactive()
+      keys <- conn_keys()
+      if (is.null(conn) || length(keys) == 0) return()
+      disabled_keys <- keys[!conn$enabled]
+      if (length(disabled_keys) > 0) {
+        review_state$rejected <- union(isolate(review_state$rejected), disabled_keys)
+      }
+    }) |> bindEvent(connections_reactive(), once = TRUE)
+
+    batched <- reactive({
+      categorize_bowtie_connections(connections_reactive())
+    })
+
+    # Progress dashboard
+    output$review_progress_dashboard <- renderUI({
+      keys <- conn_keys()
+      total <- length(keys)
+      n_approved <- sum(keys %in% review_state$approved)
+      n_rejected <- sum(keys %in% review_state$rejected)
+      n_pending <- total - n_approved - n_rejected
+      pct <- if (total > 0) round(n_approved / total * 100) else 0
+
+      tagList(
+        fluidRow(
+          column(3, div(class = "text-center p-2 border rounded",
+            h4(total, class = "mb-0"), tags$small("Total"))),
+          column(3, div(class = "text-center p-2 border rounded",
+            h4(n_approved, class = "mb-0 text-success"), tags$small("Approved"))),
+          column(3, div(class = "text-center p-2 border rounded",
+            h4(n_rejected, class = "mb-0 text-danger"), tags$small("Rejected"))),
+          column(3, div(class = "text-center p-2 border rounded",
+            h4(n_pending, class = "mb-0 text-muted"), tags$small("Pending")))
+        ),
+        div(class = "progress mt-2 mb-3", style = "height: 8px;",
+          div(class = "progress-bar bg-success", role = "progressbar",
+              style = paste0("width: ", pct, "%"))
+        ),
+        actionButton(ns("approve_all_remaining"), tagList(icon("check-double"), " Approve All Remaining"),
+                     class = "btn-outline-success btn-sm mb-3")
+      )
+    })
+
+    # Batch tabs placeholder — Task 3a fills this in
+    output$review_batch_tabs <- renderUI({
+      conn <- connections_reactive()
+      if (is.null(conn) || nrow(conn) == 0) {
+        return(div(class = "alert alert-info", "No connections to review. Add elements and connections in previous steps."))
+      }
+      div(class = "alert alert-secondary", "Connection review cards loading... (batch tab rendering)")
+    })
+
+    # Result reactive
+    result_reactive <- reactive({
+      conn <- connections_reactive()
+      keys <- conn_keys()
+      if (length(keys) == 0 || length(review_state$approved) == 0) {
+        return(list(approved_connections = NULL, connection_properties = NULL))
+      }
+
+      approved_mask <- keys %in% review_state$approved
+      approved_conn <- conn[approved_mask, c("from", "to", "type"), drop = FALSE]
+
+      props <- lapply(keys[approved_mask], function(k) {
+        ad <- review_state$amended_data[[k]]
+        data.frame(
+          from = conn$from[keys == k][1],
+          to = conn$to[keys == k][1],
+          type = conn$type[keys == k][1],
+          likelihood = ad$likelihood %||% 3L,
+          severity = ad$severity %||% 3L,
+          confidence = ad$confidence %||% 3L,
+          notes = ad$notes %||% "",
+          stringsAsFactors = FALSE
+        )
+      })
+
+      connection_properties <- if (length(props) > 0) do.call(rbind, props) else NULL
+      list(approved_connections = approved_conn, connection_properties = connection_properties)
+    })
+
+    # Get/set state for persistence (called from non-reactive context)
+    get_review_state_fn <- function() {
+      list(
+        approved = review_state$approved,
+        rejected = review_state$rejected,
+        amended_data = review_state$amended_data
+      )
+    }
+
+    set_review_state_fn <- function(saved) {
+      if (!is.null(saved)) {
+        current_keys <- isolate(conn_keys())
+        review_state$approved <- intersect(saved$approved %||% character(0), current_keys)
+        review_state$rejected <- intersect(saved$rejected %||% character(0), current_keys)
+        valid_keys <- intersect(names(saved$amended_data %||% list()), current_keys)
+        review_state$amended_data <- (saved$amended_data %||% list())[valid_keys]
+      }
+    }
+
+    # Return plain list
+    list(
+      result = result_reactive,
+      get_review_state = get_review_state_fn,
+      set_review_state = set_review_state_fn
+    )
+  })
+}
+
+if (exists("bowtie_log")) bowtie_log("Connection review module loaded", level = "info")
