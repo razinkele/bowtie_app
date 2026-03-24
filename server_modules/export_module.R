@@ -42,7 +42,7 @@ export_module_server <- function(input, output, session, getCurrentData) {
         visPhysics(enabled = FALSE, stabilization = FALSE) %>%
         visLegend(useGroups = FALSE, addNodes = list(
           list(label = "Activities (Human Actions)",
-               color = "#8E44AD", shape = "box", size = 15),
+               color = "#8E44AD", shape = "diamond", size = 15),
           list(label = "Pressures (Environmental Threats)",
                color = "#E74C3C", shape = "triangle", size = 15),
           list(label = "Preventive Controls",
@@ -50,7 +50,7 @@ export_module_server <- function(input, output, session, getCurrentData) {
           list(label = "Escalation Factors",
                color = "#F39C12", shape = "triangleDown", size = 15),
           list(label = "Central Problem (Main Risk)",
-               color = "#C0392B", shape = "diamond", size = 18),
+               color = "#C0392B", shape = "star", size = 18),
           list(label = "Protective Mitigation",
                color = "#3498DB", shape = "square", size = 15),
           list(label = "Consequences (Impacts)",
@@ -66,7 +66,7 @@ export_module_server <- function(input, output, session, getCurrentData) {
   output$downloadBowtieJPEG <- downloadHandler(
     filename = function() {
       req(input$selectedProblem)
-      paste0("bowtie_", gsub(" ", "_", input$selectedProblem), "_", Sys.Date(), "_interactive.html")
+      paste0("bowtie_", gsub(" ", "_", input$selectedProblem), "_", Sys.Date(), ".jpeg")
     },
     content = function(file) {
       data <- getCurrentData()
@@ -78,10 +78,9 @@ export_module_server <- function(input, output, session, getCurrentData) {
                                      input$showRiskLevels, input$showBarriers)
       edges <- create_bowtie_edges_fixed(problem_data, input$showBarriers)
 
-      # Create network
       network <- visNetwork(nodes, edges,
                           main = paste("Environmental Bowtie Analysis:", input$selectedProblem),
-                          height = "800px", width = "100%") %>%
+                          height = "800px", width = "1200px", background = "#FFFFFF") %>%
         visNodes(borderWidth = 2, shadow = list(enabled = TRUE, size = 5),
                 font = list(color = "#2C3E50", face = "Arial", size = 14)) %>%
         visEdges(arrows = list(to = list(enabled = TRUE, scaleFactor = 1)),
@@ -89,33 +88,29 @@ export_module_server <- function(input, output, session, getCurrentData) {
         visLayout(randomSeed = 123, improvedLayout = FALSE) %>%
         visPhysics(enabled = FALSE, stabilization = FALSE) %>%
         visInteraction(navigationButtons = FALSE, dragNodes = FALSE,
-                      dragView = FALSE, zoomView = FALSE) %>%
-        visExport(type = "jpeg", name = paste0("bowtie_", input$selectedProblem),
-                 float = "left", label = "Export JPEG",
-                 background = "#FFFFFF",  # White background for readability
-                 style = "position: absolute; top: 0; left: 0;")
+                      dragView = FALSE, zoomView = FALSE)
 
-      # Save to temp HTML first
       temp_html <- tempfile(fileext = ".html")
       visSave(network, temp_html, selfcontained = TRUE)
 
-      # Note: visSave with visExport will create export button in the HTML
-      # For server-side export, we'll use the HTML with export functionality
-      file.copy(temp_html, file)
-
-      showNotification(
-        "Downloaded as interactive HTML. Open in a browser, then click the 'Export JPEG' button in the top-left to save as image.",
-        type = "message", duration = 10
-      )
-    },
-    contentType = "text/html"
+      if (requireNamespace("webshot2", quietly = TRUE)) {
+        tryCatch({
+          webshot2::webshot(temp_html, file, delay = 3, vwidth = 1200, vheight = 800)
+        }, error = function(e) {
+          log_error(paste("JPEG export error:", e$message))
+          writeLines(paste("Export failed:", e$message), file)
+        })
+      } else {
+        writeLines("Image export requires the webshot2 R package. Please ask your administrator to install it.", file)
+      }
+    }
   )
 
   # Download bowtie as PNG with white background (for readability)
   output$downloadBowtiePNG <- downloadHandler(
     filename = function() {
       req(input$selectedProblem)
-      paste("bowtie_", gsub(" ", "_", input$selectedProblem), "_", Sys.Date(), ".png")
+      paste0("bowtie_", gsub(" ", "_", input$selectedProblem), "_", Sys.Date(), ".png")
     },
     content = function(file) {
       data <- getCurrentData()
@@ -127,11 +122,9 @@ export_module_server <- function(input, output, session, getCurrentData) {
                                      input$showRiskLevels, input$showBarriers)
       edges <- create_bowtie_edges_fixed(problem_data, input$showBarriers)
 
-      # Create network with export button - WHITE background for readability
       network <- visNetwork(nodes, edges,
                           main = paste("Environmental Bowtie Analysis:", input$selectedProblem),
-                          height = "800px", width = "100%",
-                          background = "#FFFFFF") %>%
+                          height = "800px", width = "1200px", background = "#FFFFFF") %>%
         visNodes(borderWidth = 2, shadow = list(enabled = TRUE, size = 5),
                 font = list(color = "#2C3E50", face = "Arial", size = 14)) %>%
         visEdges(arrows = list(to = list(enabled = TRUE, scaleFactor = 1)),
@@ -139,21 +132,22 @@ export_module_server <- function(input, output, session, getCurrentData) {
         visLayout(randomSeed = 123, improvedLayout = FALSE) %>%
         visPhysics(enabled = FALSE, stabilization = FALSE) %>%
         visInteraction(navigationButtons = FALSE, dragNodes = FALSE,
-                      dragView = FALSE, zoomView = FALSE) %>%
-        visExport(type = "png", name = paste0("bowtie_", input$selectedProblem),
-                 float = "left", label = "Save as PNG",
-                 background = "#FFFFFF",  # White background for readability
-                 style = "position: absolute; top: 10px; left: 10px;")
+                      dragView = FALSE, zoomView = FALSE)
 
-      # Save to temp HTML
       temp_html <- tempfile(fileext = ".html")
       visSave(network, temp_html, selfcontained = TRUE)
 
-      file.copy(temp_html, file)
-
-      notify_info("PNG export: Click 'Save as PNG' button in the opened file", duration = 8)
-    },
-    contentType = "text/html"
+      if (requireNamespace("webshot2", quietly = TRUE)) {
+        tryCatch({
+          webshot2::webshot(temp_html, file, delay = 3, vwidth = 1200, vheight = 800)
+        }, error = function(e) {
+          log_error(paste("PNG export error:", e$message))
+          writeLines(paste("Export failed:", e$message), file)
+        })
+      } else {
+        writeLines("Image export requires the webshot2 R package. Please ask your administrator to install it.", file)
+      }
+    }
   )
 
   # Download data as CSV
