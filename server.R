@@ -526,7 +526,7 @@ server <- function(input, output, session) {
 
     datatable(
       display_df,
-      escape = FALSE,
+      escape = c(-3, -7),  # Escape all except Status (col 3) and Actions (col 7) which contain HTML
       selection = "none",
       rownames = FALSE,
       options = list(

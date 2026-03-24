@@ -831,8 +831,10 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
       state$project_data$excluded_protective <- setdiff(all_prot, input$review_protective %||% character(0))
 
       conn <- review_connections_data()
-      disabled_conn <- conn[!conn$enabled, c("from", "to", "type")]
-      state$project_data$disabled_connections <- disabled_conn
+      if (nrow(conn) > 0 && "enabled" %in% names(conn)) {
+        disabled_conn <- conn[!conn$enabled, c("from", "to", "type")]
+        state$project_data$disabled_connections <- disabled_conn
+      }
     }
 
     # Save data from current step

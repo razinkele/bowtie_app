@@ -589,6 +589,10 @@ init_workflow_state <- function() {
 #' @param state Workflow state list (possibly with list-typed fields)
 #' @return State with normalized types
 normalize_workflow_state <- function(state) {
+  if (is.null(state) || !is.list(state)) {
+    log_warning("[NORMALIZE] Received NULL or non-list state")
+    return(list())
+  }
   if (!is.null(state$project_data)) {
     pd <- state$project_data
     for (field in c("activities", "pressures", "preventive_controls",
