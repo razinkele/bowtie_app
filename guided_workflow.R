@@ -1057,6 +1057,42 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     }
   })
 
+  # Restore Step 1 and Step 2 form inputs from saved state when re-entering those steps
+  # These are standard Shiny inputs that get recreated blank by renderUI.
+  # Use observeEvent on step change + session$onFlushed to run after UI renders.
+  observeEvent(current_step_reactive(), {
+    step_num <- current_step_reactive()
+    if (!is.null(step_num) && step_num %in% c(1, 2)) {
+      # Delay until after renderUI flushes the new inputs to the client
+      session$onFlushed(function() {
+        state <- isolate(workflow_state())
+        pd <- state$project_data
+
+        if (step_num == 1) {
+          if (!is.null(pd$project_name) && nchar(pd$project_name) > 0)
+            updateTextInput(session, "project_name", value = pd$project_name)
+          if (!is.null(pd$project_location) && nchar(pd$project_location) > 0)
+            updateTextInput(session, "project_location", value = pd$project_location)
+          if (!is.null(pd$project_type) && nchar(pd$project_type) > 0)
+            updateSelectInput(session, "project_type", selected = pd$project_type)
+          if (!is.null(pd$project_description) && nchar(pd$project_description) > 0)
+            updateTextAreaInput(session, "project_description", value = pd$project_description)
+        } else if (step_num == 2) {
+          if (!is.null(pd$problem_statement) && nchar(pd$problem_statement) > 0)
+            updateTextInput(session, "problem_statement", value = pd$problem_statement)
+          if (!is.null(pd$problem_category) && nchar(pd$problem_category) > 0)
+            updateSelectInput(session, "problem_category", selected = pd$problem_category)
+          if (!is.null(pd$problem_details) && nchar(pd$problem_details) > 0)
+            updateTextAreaInput(session, "problem_details", value = pd$problem_details)
+          if (!is.null(pd$problem_scale) && nchar(pd$problem_scale) > 0)
+            updateSelectInput(session, "problem_scale", selected = pd$problem_scale)
+          if (!is.null(pd$problem_urgency) && nchar(pd$problem_urgency) > 0)
+            updateSelectInput(session, "problem_urgency", selected = pd$problem_urgency)
+        }
+      }, once = TRUE)
+    }
+  })
+
   # Sync reactive values with workflow state when entering Step 3
   # Uses narrowed current_step_reactive to only fire on step changes
   observe({
