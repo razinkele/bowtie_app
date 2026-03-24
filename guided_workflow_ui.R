@@ -932,6 +932,7 @@ generate_step8_ui <- function(vocabulary_data = NULL, session = NULL, current_la
         h5(icon("check-double"), " Review & Adjust Your Selections"),
         p("Review all elements selected in previous steps. Uncheck items to exclude them from the final bowtie diagram. Toggle connections on/off in the Connections tab.")
     ),
+    uiOutput(ns("unconnected_nodes_alert")),
 
     tabsetPanel(
       id = ns("review_tabs"),

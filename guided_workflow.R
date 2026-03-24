@@ -2646,6 +2646,96 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     )
   })
 
+  # Detect unconnected nodes and show navigation options in Step 8
+  output$unconnected_nodes_alert <- renderUI({
+    req(current_step_reactive() == 8)
+    state <- workflow_state()
+    pd <- state$project_data
+
+    activities <- as.character(pd$activities %||% character(0))
+    pressures <- as.character(pd$pressures %||% character(0))
+    consequences <- as.character(pd$consequences %||% character(0))
+    preventive <- as.character(pd$preventive_controls %||% character(0))
+    protective <- as.character(pd$protective_controls %||% character(0))
+
+    conn_ap <- pd$connections_act_pres
+    conn_cp <- pd$connections_ctrl_pres
+    conn_cons <- pd$connections_cons_prot
+
+    issues <- list()
+
+    # Check activities
+    connected_act <- if (!is.null(conn_ap) && is.data.frame(conn_ap) && nrow(conn_ap) > 0) unique(conn_ap$Activity) else character(0)
+    unconnected_act <- setdiff(activities, connected_act)
+    if (length(unconnected_act) > 0)
+      issues <- c(issues, list(list(step = 3, label = "Threats & Causes", items = unconnected_act, type = "Activities")))
+
+    # Check pressures
+    connected_pres <- if (!is.null(conn_ap) && is.data.frame(conn_ap) && nrow(conn_ap) > 0) unique(conn_ap$Pressure) else character(0)
+    unconnected_pres <- setdiff(pressures, connected_pres)
+    if (length(unconnected_pres) > 0)
+      issues <- c(issues, list(list(step = 3, label = "Threats & Causes", items = unconnected_pres, type = "Pressures")))
+
+    # Check preventive controls
+    connected_prev <- if (!is.null(conn_cp) && is.data.frame(conn_cp) && nrow(conn_cp) > 0) unique(conn_cp$Control) else character(0)
+    unconnected_prev <- setdiff(preventive, connected_prev)
+    if (length(unconnected_prev) > 0)
+      issues <- c(issues, list(list(step = 4, label = "Preventive Controls", items = unconnected_prev, type = "Preventive Controls")))
+
+    # Check consequences
+    connected_cons <- if (!is.null(conn_cons) && is.data.frame(conn_cons) && nrow(conn_cons) > 0) unique(conn_cons$Consequence) else character(0)
+    unconnected_cons <- setdiff(consequences, connected_cons)
+    if (length(unconnected_cons) > 0)
+      issues <- c(issues, list(list(step = 5, label = "Consequences", items = unconnected_cons, type = "Consequences")))
+
+    # Check protective controls
+    connected_prot <- if (!is.null(conn_cons) && is.data.frame(conn_cons) && nrow(conn_cons) > 0) unique(conn_cons$Control) else character(0)
+    unconnected_prot <- setdiff(protective, connected_prot)
+    if (length(unconnected_prot) > 0)
+      issues <- c(issues, list(list(step = 6, label = "Protective Controls", items = unconnected_prot, type = "Protective Controls")))
+
+    if (length(issues) == 0) {
+      return(div(class = "alert alert-success mb-3",
+        icon("check-circle"), " All elements are connected. Your bowtie diagram is complete."))
+    }
+
+    # Build alert with navigation buttons
+    issue_items <- lapply(issues, function(issue) {
+      div(class = "mb-2",
+        tags$strong(paste0(issue$type, " (", length(issue$items), " unconnected): ")),
+        tags$span(class = "text-muted", paste(issue$items, collapse = ", ")),
+        actionButton(
+          inputId = ns(paste0("goto_fix_step_", issue$step)),
+          label = paste("Go to Step", issue$step, "-", issue$label),
+          class = "btn-outline-warning btn-sm ms-2",
+          icon = icon("arrow-left")
+        )
+      )
+    })
+
+    tagList(
+      div(class = "alert alert-warning mb-3",
+        h6(icon("exclamation-triangle"), " Unconnected Elements Found"),
+        p("The following elements have no connections. You can go back to add connections, or uncheck them in the tabs above to exclude them from the final export."),
+        tagList(issue_items)
+      )
+    )
+  })
+
+  # Navigation buttons from unconnected nodes alert
+  for (step_num in c(3, 4, 5, 6)) {
+    local({
+      s <- step_num
+      observeEvent(input[[paste0("goto_fix_step_", s)]], {
+        state <- workflow_state()
+        state <- persist_current_step_data(state)
+        state$current_step <- s
+        workflow_state(state)
+        shinyjs::runjs("window.scrollTo({top: 0, behavior: 'smooth'});")
+      })
+    })
+  }
+
   # =============================================================================
   # STEP 9: FINALIZE & EXPORT SECTION
   # =============================================================================
