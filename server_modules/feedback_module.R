@@ -86,6 +86,8 @@ feedback_module_server <- function(input, output, session) {
     items <- lapply(files, function(f) {
       tryCatch({
         fb <- jsonlite::fromJSON(readLines(f, warn = FALSE))
+        # Only show current session's feedback in sidebar
+        if (!is.null(fb$session_id) && fb$session_id != substr(session$token, 1, 8)) return(NULL)
         type_badge <- switch(fb$type,
           "bug" = tags$span(class = "badge bg-danger", "Bug"),
           "suggestion" = tags$span(class = "badge bg-info", "Suggestion"),

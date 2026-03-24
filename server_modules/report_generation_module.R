@@ -301,7 +301,7 @@ generate_html_report <- function(content, data) {
   html_content <- paste0(
     "<!DOCTYPE html>\n<html>\n<head>\n",
     "<meta charset='UTF-8'>\n",
-    "<title>", content$title, "</title>\n",
+    "<title>", htmltools::htmlEscape(content$title), "</title>\n",
     "<style>\n",
     get_report_css_styles(),
     "</style>\n</head>\n<body>\n<div class='container'>\n"
@@ -309,9 +309,9 @@ generate_html_report <- function(content, data) {
 
   # Header
   html_content <- paste0(html_content,
-    "<h1>", content$title, "</h1>\n",
+    "<h1>", htmltools::htmlEscape(content$title), "</h1>\n",
     "<div class='meta'>\n",
-    if (nchar(content$author) > 0) paste0("<strong>Author:</strong> ", content$author, "<br>\n") else "",
+    if (nchar(content$author) > 0) paste0("<strong>Author:</strong> ", htmltools::htmlEscape(content$author), "<br>\n") else "",
     "<strong>Generated:</strong> ", format(content$generated_at, "%Y-%m-%d %H:%M:%S"), "<br>\n",
     "<strong>Version:</strong> ", APP_CONFIG$VERSION, " - Environmental Bowtie Risk Analysis Tool\n",
     "</div>\n"
