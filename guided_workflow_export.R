@@ -14,6 +14,16 @@
 #     - Download handler (JSON format)
 # =============================================================================
 
+# Shared Excel formula injection protection (OWASP recommendation)
+sanitize_excel_text <- function(x) {
+  if (is.null(x) || length(x) == 0) return(x)
+  x <- as.character(x)
+  x[is.na(x)] <- ""
+  needs_prefix <- grepl("^[=+\\-@\t\r\n]", x)
+  x[needs_prefix] <- paste0("'", x[needs_prefix])
+  x
+}
+
 #' Initialize export and persistence handlers for the guided workflow
 #'
 #' Sets up all observers and download handlers related to workflow finalization,
@@ -196,6 +206,10 @@ init_workflow_export <- function(input, output, session, workflow_state,
         # Fallback: use openxlsx directly (already loaded by global.R)
         wb <- openxlsx::createWorkbook()
         addWorksheet(wb, "Bowtie_Data")
+        text_cols <- names(converted_data)[sapply(converted_data, is.character)]
+        for (col in text_cols) {
+          converted_data[[col]] <- sanitize_excel_text(converted_data[[col]])
+        }
         writeData(wb, "Bowtie_Data", converted_data)
 
         # Add summary sheet
@@ -213,6 +227,9 @@ init_workflow_export <- function(input, output, session, workflow_state,
           ),
           stringsAsFactors = FALSE
         )
+        if ("Value" %in% names(summary_data)) {
+          summary_data$Value <- sanitize_excel_text(summary_data$Value)
+        }
         writeData(wb, "Summary", summary_data)
 
         # Add references sheet if knowledge base is available
@@ -234,9 +251,6 @@ init_workflow_export <- function(input, output, session, workflow_state,
             cp <- rs$connection_properties
             cp$status <- "approved"
             # Sanitize all text columns against Excel formula injection
-            sanitize_excel_text <- function(x) {
-              gsub("^[=+\\-@\t\r\n]+", "", as.character(x))
-            }
             for (col in c("from", "to", "notes")) {
               if (col %in% names(cp)) {
                 cp[[col]] <- sanitize_excel_text(cp[[col]])

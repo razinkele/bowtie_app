@@ -1154,7 +1154,9 @@ server <- function(input, output, session) {
       hasData(TRUE)  # Enable menu items
 
       # Clear bowtie node/edge cache to force re-render with new data
-      if (exists("clear_cache")) tryCatch(clear_cache(), error = function(e) NULL)
+      if (exists("clear_cache")) tryCatch(clear_cache(), error = function(e) {
+        log_warning(paste("[SERVER] Cache clear failed:", e$message))
+      })
 
       # Update data version for reactive triggers
       dataVersion(dataVersion() + 1)

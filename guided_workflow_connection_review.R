@@ -20,8 +20,12 @@ safe_dom_id <- function(key) {
 }
 
 js_escape_string <- function(s) {
+  if (is.null(s) || length(s) == 0) return("")
+  s <- as.character(s)
+  if (is.na(s)) return("")
   s <- gsub("\\\\", "\\\\\\\\", s)
   s <- gsub("'", "\\\\'", s)
+  s <- gsub('"', '\\\\"', s)
   s <- gsub("\n", "\\\\n", s, fixed = TRUE)
   s <- gsub("\r", "\\\\r", s, fixed = TRUE)
   s
@@ -130,8 +134,8 @@ connection_review_server <- function(id, connections_reactive, element_selection
     # Seed rejected from enabled=FALSE connections — idempotent, safe for back-navigation
     observe({
       conn <- connections_reactive()
-      keys <- conn_keys()
-      if (is.null(conn) || length(keys) == 0) return()
+      if (is.null(conn) || nrow(conn) == 0) return()
+      keys <- mapply(make_connection_key, conn$from, conn$to, conn$type, USE.NAMES = FALSE)
       disabled_keys <- keys[!conn$enabled]
       already_decided <- c(isolate(review_state$approved), isolate(review_state$rejected))
       new_disabled <- setdiff(disabled_keys, already_decided)
@@ -522,12 +526,15 @@ connection_review_server <- function(id, connections_reactive, element_selection
       approved_mask <- keys %in% review_state$approved
       approved_conn <- conn[approved_mask, c("from", "to", "type"), drop = FALSE]
 
-      props <- lapply(keys[approved_mask], function(k) {
+      approved_idx <- which(approved_mask)
+      props <- lapply(seq_along(approved_idx), function(j) {
+        i <- approved_idx[j]
+        k <- keys[i]
         ad <- review_state$amended_data[[k]]
         data.frame(
-          from = conn$from[keys == k][1],
-          to = conn$to[keys == k][1],
-          type = conn$type[keys == k][1],
+          from = conn$from[i],
+          to = conn$to[i],
+          type = conn$type[i],
           likelihood = ad$likelihood %||% 3L,
           severity = ad$severity %||% 3L,
           confidence = ad$confidence %||% 3L,
