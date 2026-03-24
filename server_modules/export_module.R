@@ -99,16 +99,26 @@ export_module_server <- function(input, output, session, getCurrentData) {
           webshot2::webshot(temp_html, file, delay = 3, vwidth = 1200, vheight = 800)
         }, error = function(e) {
           log_error(paste("JPEG export error:", e$message))
-          jpeg(file, width = 800, height = 200, quality = 90)
-          plot.new()
-          text(0.5, 0.5, paste("Export failed:", e$message), cex = 1.2)
-          dev.off()
+          tryCatch({
+            jpeg(file, width = 800, height = 200, quality = 90)
+            on.exit(dev.off(), add = TRUE)
+            plot.new()
+            text(0.5, 0.5, paste("Export failed:", e$message), cex = 1.2)
+          }, error = function(e2) {
+            log_error(paste("JPEG fallback failed:", e2$message))
+            writeLines(paste("Export failed:", e$message), file)
+          })
         })
       } else {
-        jpeg(file, width = 800, height = 200, quality = 90)
-        plot.new()
-        text(0.5, 0.5, "Image export requires webshot2 package.\nPlease ask your administrator to install it.", cex = 1.2)
-        dev.off()
+        tryCatch({
+          jpeg(file, width = 800, height = 200, quality = 90)
+          on.exit(dev.off(), add = TRUE)
+          plot.new()
+          text(0.5, 0.5, "Image export requires webshot2 package.\nPlease ask your administrator to install it.", cex = 1.2)
+        }, error = function(e2) {
+          log_error(paste("JPEG fallback failed:", e2$message))
+          writeLines("Image export not available", file)
+        })
       }
     }
   )
@@ -150,16 +160,26 @@ export_module_server <- function(input, output, session, getCurrentData) {
           webshot2::webshot(temp_html, file, delay = 3, vwidth = 1200, vheight = 800)
         }, error = function(e) {
           log_error(paste("PNG export error:", e$message))
-          png(file, width = 800, height = 200)
-          plot.new()
-          text(0.5, 0.5, paste("Export failed:", e$message), cex = 1.2)
-          dev.off()
+          tryCatch({
+            png(file, width = 800, height = 200)
+            on.exit(dev.off(), add = TRUE)
+            plot.new()
+            text(0.5, 0.5, paste("Export failed:", e$message), cex = 1.2)
+          }, error = function(e2) {
+            log_error(paste("PNG fallback failed:", e2$message))
+            writeLines(paste("Export failed:", e$message), file)
+          })
         })
       } else {
-        png(file, width = 800, height = 200)
-        plot.new()
-        text(0.5, 0.5, "Image export requires webshot2 package.\nPlease ask your administrator to install it.", cex = 1.2)
-        dev.off()
+        tryCatch({
+          png(file, width = 800, height = 200)
+          on.exit(dev.off(), add = TRUE)
+          plot.new()
+          text(0.5, 0.5, "Image export requires webshot2 package.\nPlease ask your administrator to install it.", cex = 1.2)
+        }, error = function(e2) {
+          log_error(paste("PNG fallback failed:", e2$message))
+          writeLines("Image export not available", file)
+        })
       }
     }
   )

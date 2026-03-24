@@ -106,7 +106,10 @@ feedback_module_server <- function(input, output, session) {
           br(),
           tags$small(class = "text-muted", fb$timestamp)
         )
-      }, error = function(e) NULL)
+      }, error = function(e) {
+        log_warning(paste("[FEEDBACK] Failed to parse:", basename(f), "-", e$message))
+        NULL
+      })
     })
 
     items <- Filter(Negate(is.null), items)
@@ -140,7 +143,10 @@ feedback_module_server <- function(input, output, session) {
           Version = fb$app_version %||% "",
           stringsAsFactors = FALSE
         )
-      }, error = function(e) NULL)
+      }, error = function(e) {
+        log_warning(paste("[FEEDBACK] Failed to parse:", basename(f), "-", e$message))
+        NULL
+      })
     })
     rows <- Filter(Negate(is.null), rows)
     if (length(rows) == 0) return(data.frame())

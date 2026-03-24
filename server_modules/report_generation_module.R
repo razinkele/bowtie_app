@@ -146,10 +146,14 @@ report_generation_module_server <- function(input, output, session, currentData,
       data <- currentData()
 
       if (is.null(data) || nrow(data) == 0) {
-        pdf(file, width = 8, height = 2)
-        plot.new()
-        text(0.5, 0.5, "No data available.\nPlease load or generate data before generating a report.", cex = 1.2)
-        dev.off()
+        tryCatch({
+          pdf(file, width = 8, height = 2)
+          on.exit(dev.off(), add = TRUE)
+          plot.new()
+          text(0.5, 0.5, "No data available.\nPlease load or generate data before generating a report.", cex = 1.2)
+        }, error = function(e) {
+          writeLines("No data available for report generation.", file)
+        })
         return()
       }
 
@@ -182,7 +186,15 @@ report_generation_module_server <- function(input, output, session, currentData,
         report_content(content)
         report_generated(TRUE)
       }, error = function(e) {
-        writeLines(paste("Report Generation Error:", e$message), file)
+        log_error(paste("[REPORT] PDF generation failed:", e$message))
+        tryCatch({
+          pdf(file, width = 8, height = 2)
+          on.exit(dev.off(), add = TRUE)
+          plot.new()
+          text(0.5, 0.5, paste("Report generation failed:\n", e$message), cex = 1.0)
+        }, error = function(e2) {
+          writeLines(paste("Report Generation Error:", e$message), file)
+        })
       })
     }
   )

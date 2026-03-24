@@ -788,17 +788,26 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
 
     # Persist connection data when leaving steps 3, 4, 6 (reactiveVals in scope here)
     if (state$current_step == 3) {
-      conn <- tryCatch(activity_pressure_connections(), error = function(e) NULL)
+      conn <- tryCatch(activity_pressure_connections(), error = function(e) {
+        log_warning(paste("[PERSIST] Failed to read connections:", e$message))
+        NULL
+      })
       if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
         state$project_data$connections_act_pres <- conn
       }
     } else if (state$current_step == 4) {
-      conn <- tryCatch(preventive_control_links(), error = function(e) NULL)
+      conn <- tryCatch(preventive_control_links(), error = function(e) {
+        log_warning(paste("[PERSIST] Failed to read connections:", e$message))
+        NULL
+      })
       if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
         state$project_data$connections_ctrl_pres <- conn
       }
     } else if (state$current_step == 6) {
-      conn <- tryCatch(consequence_protective_links(), error = function(e) NULL)
+      conn <- tryCatch(consequence_protective_links(), error = function(e) {
+        log_warning(paste("[PERSIST] Failed to read connections:", e$message))
+        NULL
+      })
       if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
         state$project_data$connections_cons_prot <- conn
       }
@@ -855,13 +864,19 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     if (current == 3) {
       state$project_data$activities <- as.character(selected_activities())
       state$project_data$pressures <- as.character(selected_pressures())
-      conn <- tryCatch(activity_pressure_connections(), error = function(e) NULL)
+      conn <- tryCatch(activity_pressure_connections(), error = function(e) {
+        log_warning(paste("[PERSIST] Failed to read connections:", e$message))
+        NULL
+      })
       if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
         state$project_data$connections_act_pres <- conn
       }
     } else if (current == 4) {
       state$project_data$preventive_controls <- as.character(selected_preventive_controls())
-      conn <- tryCatch(preventive_control_links(), error = function(e) NULL)
+      conn <- tryCatch(preventive_control_links(), error = function(e) {
+        log_warning(paste("[PERSIST] Failed to read connections:", e$message))
+        NULL
+      })
       if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
         state$project_data$connections_ctrl_pres <- conn
       }
@@ -869,7 +884,10 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
       state$project_data$consequences <- as.character(selected_consequences())
     } else if (current == 6) {
       state$project_data$protective_controls <- as.character(selected_protective_controls())
-      conn <- tryCatch(consequence_protective_links(), error = function(e) NULL)
+      conn <- tryCatch(consequence_protective_links(), error = function(e) {
+        log_warning(paste("[PERSIST] Failed to read connections:", e$message))
+        NULL
+      })
       if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
         state$project_data$connections_cons_prot <- conn
       }
