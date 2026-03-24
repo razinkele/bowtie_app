@@ -892,6 +892,19 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     } else if (current == 7) {
       state$project_data$escalation_factors <- as.character(selected_escalation_factors())
     } else if (current == 8) {
+      # Persist element exclusion checkboxes
+      for (field_pair in list(
+        list(src = "activities", input_id = "review_activities", excl = "excluded_activities"),
+        list(src = "pressures", input_id = "review_pressures", excl = "excluded_pressures"),
+        list(src = "preventive_controls", input_id = "review_preventive", excl = "excluded_preventive"),
+        list(src = "consequences", input_id = "review_consequences", excl = "excluded_consequences"),
+        list(src = "protective_controls", input_id = "review_protective", excl = "excluded_protective")
+      )) {
+        all_items <- as.character(state$project_data[[field_pair$src]] %||% character(0))
+        selected <- input[[field_pair$input_id]] %||% character(0)
+        state$project_data[[field_pair$excl]] <- setdiff(all_items, selected)
+      }
+      # Persist connection review module state
       tryCatch({
         state$project_data$review_state <- conn_review_handle$get_review_state()
       }, error = function(e) {
