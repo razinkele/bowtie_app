@@ -2558,12 +2558,14 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     }
   })
 
-  # Connection review module — step-guarded to avoid re-fires on other steps
+  # Connection review module — only fires when entering step 8
   conn_review_connections <- reactiveVal(NULL)
   observe({
-    req(current_step_reactive() == 8)
-    conn_review_connections(build_unified_connections(workflow_state()$project_data))
-  })
+    step <- current_step_reactive()
+    if (!is.null(step) && step == 8) {
+      conn_review_connections(build_unified_connections(isolate(workflow_state())$project_data))
+    }
+  }) |> bindEvent(current_step_reactive())
 
   conn_review_handle <- connection_review_server(
     "conn_review",
@@ -2581,10 +2583,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
 
   # Reactive: final reviewed selections ready for conversion
   reviewed_selections <- reactive({
-    module_result <- tryCatch(conn_review_handle$result(), error = function(e) {
-      log_warning(paste("[REVIEW] Could not get review results:", e$message))
-      list(approved_connections = NULL, connection_properties = NULL)
-    })
+    module_result <- conn_review_handle$result()
     list(
       activities = input$review_activities %||% character(0),
       pressures = input$review_pressures %||% character(0),

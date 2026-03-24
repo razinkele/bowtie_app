@@ -19,6 +19,14 @@ safe_dom_id <- function(key) {
   gsub("[^a-zA-Z0-9]", "_", key)
 }
 
+js_escape_string <- function(s) {
+  s <- gsub("\\\\", "\\\\\\\\", s)
+  s <- gsub("'", "\\\\'", s)
+  s <- gsub("\n", "\\\\n", s, fixed = TRUE)
+  s <- gsub("\r", "\\\\r", s, fixed = TRUE)
+  s
+}
+
 categorize_bowtie_connections <- function(conn) {
   if (is.null(conn) || !is.data.frame(conn) || nrow(conn) == 0) {
     result <- list()
@@ -52,6 +60,7 @@ calculate_batch_progress <- function(batch_keys, approved, rejected) {
 build_connection_card <- function(conn_row, key, ns, status = "pending",
                                   amended = NULL, element_warning = FALSE) {
   safe_key <- safe_dom_id(key)
+  js_key <- js_escape_string(key)
   card_class <- paste("conn-card", paste0("conn-", status))
   card_id <- ns(paste0("card_", safe_key))
 
@@ -83,11 +92,11 @@ build_connection_card <- function(conn_row, key, ns, status = "pending",
     tags$div(class = "d-flex gap-2 mt-2",
       tags$button(class = if (status == "approved") "btn btn-success btn-sm" else "btn btn-outline-success btn-sm",
         onclick = sprintf("Shiny.setInputValue('%sapprove_card', {key: '%s', nonce: Math.random()})",
-                         ns(""), safe_key),
+                         ns(""), js_key),
         icon("check"), " Approve"),
       tags$button(class = if (status == "rejected") "btn btn-danger btn-sm" else "btn btn-outline-danger btn-sm",
         onclick = sprintf("Shiny.setInputValue('%sreject_card', {key: '%s', nonce: Math.random()})",
-                         ns(""), safe_key),
+                         ns(""), js_key),
         icon("times"), " Reject")
     )
   )
@@ -118,16 +127,30 @@ connection_review_server <- function(id, connections_reactive, element_selection
       mapply(make_connection_key, conn$from, conn$to, conn$type, USE.NAMES = FALSE)
     })
 
-    # Seed rejected from enabled=FALSE connections (from prior disabled_connections)
+    # Seed rejected from enabled=FALSE connections — idempotent, safe for back-navigation
     observe({
       conn <- connections_reactive()
       keys <- conn_keys()
       if (is.null(conn) || length(keys) == 0) return()
       disabled_keys <- keys[!conn$enabled]
-      if (length(disabled_keys) > 0) {
-        review_state$rejected <- union(isolate(review_state$rejected), disabled_keys)
+      already_decided <- c(isolate(review_state$approved), isolate(review_state$rejected))
+      new_disabled <- setdiff(disabled_keys, already_decided)
+      if (length(new_disabled) > 0) {
+        review_state$rejected <- union(isolate(review_state$rejected), new_disabled)
       }
-    }) |> bindEvent(connections_reactive(), once = TRUE)
+    })
+
+    # Pruning observer — removes stale keys when connection set changes
+    observe({
+      current <- conn_keys()
+      if (length(current) == 0) return()
+      isolate({
+        review_state$approved <- intersect(review_state$approved, current)
+        review_state$rejected <- intersect(review_state$rejected, current)
+        valid <- intersect(names(review_state$amended_data), current)
+        review_state$amended_data <- review_state$amended_data[valid]
+      })
+    })
 
     batched <- reactive({
       categorize_bowtie_connections(connections_reactive())
@@ -338,6 +361,7 @@ connection_review_server <- function(id, connections_reactive, element_selection
       if (is.null(conn_data) || length(all_keys) == 0) return()
 
       batch_type <- conn_data$type[all_keys == current_key][1]
+      if (length(batch_type) == 0 || is.na(batch_type)) return()
       batch_keys <- all_keys[conn_data$type == batch_type]
       pending <- setdiff(batch_keys, c(review_state$approved, review_state$rejected))
 
@@ -353,7 +377,7 @@ connection_review_server <- function(id, connections_reactive, element_selection
         inject_scroll_js()
         shinyjs::runjs(sprintf("setTimeout(function() { window._connScrollTo('%s'); }, 300);", next_id))
       } else {
-        if (exists("notify_info")) notify_info("Batch complete!", duration = 2)
+        showNotification("Batch complete!", type = "message", duration = 2)
       }
     }
 
@@ -396,13 +420,33 @@ connection_review_server <- function(id, connections_reactive, element_selection
       keys <- conn_keys()
       batch_keys <- keys[conn$type == bk]
       pending <- setdiff(batch_keys, c(review_state$approved, review_state$rejected))
+      # Filter out element-excluded connections
+      elements <- tryCatch(element_selections_reactive(), error = function(e) NULL)
+      if (!is.null(elements)) {
+        pending <- Filter(function(k) {
+          parts <- strsplit(k, "\\|")[[1]]
+          conn_type <- parts[length(parts)]
+          from_name <- parts[1]
+          to_name <- if (length(parts) == 3) parts[2] else paste(parts[2:(length(parts)-1)], collapse = "|")
+          if (conn_type == "activity_pressure") {
+            return(from_name %in% (elements$activities %||% character(0)) &&
+                   to_name %in% (elements$pressures %||% character(0)))
+          } else if (conn_type == "control_pressure") {
+            return(from_name %in% (elements$preventive_controls %||% character(0)))
+          } else if (conn_type == "consequence_protective") {
+            return(from_name %in% (elements$consequences %||% character(0)) &&
+                   to_name %in% (elements$protective_controls %||% character(0)))
+          }
+          TRUE
+        }, pending)
+      }
       for (k in pending) {
         review_state$approved <- union(review_state$approved, k)
         if (is.null(review_state$amended_data[[k]])) {
           review_state$amended_data[[k]] <- list(likelihood = 3L, severity = 3L, confidence = 3L, notes = "")
         }
       }
-      if (exists("notify_info")) notify_info(paste(length(pending), "connections approved"), duration = 2)
+      showNotification(paste(length(pending), "connections approved"), type = "message", duration = 2)
     })
 
     # Batch reject
@@ -415,19 +459,39 @@ connection_review_server <- function(id, connections_reactive, element_selection
       batch_keys <- keys[conn$type == bk]
       review_state$rejected <- union(review_state$rejected, batch_keys)
       review_state$approved <- setdiff(review_state$approved, batch_keys)
-      if (exists("notify_info")) notify_info("Batch rejected", duration = 2)
+      showNotification("Batch rejected", type = "message", duration = 2)
     })
 
     observeEvent(input$approve_all_remaining, {
       keys <- conn_keys()
       pending <- setdiff(keys, c(review_state$approved, review_state$rejected))
+      # Filter out element-excluded connections
+      elements <- tryCatch(element_selections_reactive(), error = function(e) NULL)
+      if (!is.null(elements)) {
+        pending <- Filter(function(k) {
+          parts <- strsplit(k, "\\|")[[1]]
+          conn_type <- parts[length(parts)]
+          from_name <- parts[1]
+          to_name <- if (length(parts) == 3) parts[2] else paste(parts[2:(length(parts)-1)], collapse = "|")
+          if (conn_type == "activity_pressure") {
+            return(from_name %in% (elements$activities %||% character(0)) &&
+                   to_name %in% (elements$pressures %||% character(0)))
+          } else if (conn_type == "control_pressure") {
+            return(from_name %in% (elements$preventive_controls %||% character(0)))
+          } else if (conn_type == "consequence_protective") {
+            return(from_name %in% (elements$consequences %||% character(0)) &&
+                   to_name %in% (elements$protective_controls %||% character(0)))
+          }
+          TRUE
+        }, pending)
+      }
       for (k in pending) {
         review_state$approved <- union(review_state$approved, k)
         if (is.null(review_state$amended_data[[k]])) {
           review_state$amended_data[[k]] <- list(likelihood = 3L, severity = 3L, confidence = 3L, notes = "")
         }
       }
-      if (exists("notify_info")) notify_info(paste(length(pending), "connections approved"), duration = 3)
+      showNotification(paste(length(pending), "connections approved"), type = "message", duration = 2)
     })
 
     # Pagination — receives batch key from onclick JS

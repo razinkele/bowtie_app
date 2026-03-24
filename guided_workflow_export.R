@@ -233,10 +233,14 @@ init_workflow_export <- function(input, output, session, workflow_state,
           if (!is.null(rs$connection_properties)) {
             cp <- rs$connection_properties
             cp$status <- "approved"
-            # Sanitize notes against Excel formula injection
-            if ("notes" %in% names(cp)) {
-              cp$notes <- ifelse(grepl("^[=+\\-@\t]", cp$notes),
-                                 paste0("'", cp$notes), cp$notes)
+            # Sanitize all text columns against Excel formula injection
+            sanitize_excel_text <- function(x) {
+              gsub("^[=+\\-@\t\r\n]+", "", as.character(x))
+            }
+            for (col in c("from", "to", "notes")) {
+              if (col %in% names(cp)) {
+                cp[[col]] <- sanitize_excel_text(cp[[col]])
+              }
             }
             cp
           } else NULL
