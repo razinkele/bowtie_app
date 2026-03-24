@@ -504,79 +504,27 @@ init_vocabulary_server_module <- function(input, output, session, vocabulary_dat
   # ===========================================================================
 
   output$vocab_activities_infobox <- renderUI({
-    count <- 0
-    if (!is.null(vocabulary_data) && !is.null(vocabulary_data$activities)) {
-      count <- nrow(vocabulary_data$activities)
-    }
-
-    bs4InfoBox(
-      title = "Activities",
-      value = count,
-      subtitle = "From environmental vocabulary database",
-      icon = icon("play"),
-      iconElevation = 2,
-      color = "info",
-      gradient = TRUE,
-      width = 12,
-      fill = TRUE
-    )
+    count <- if (!is.null(vocabulary_data) && !is.null(vocabulary_data$activities)) nrow(vocabulary_data$activities) else 0
+    div(class = "border rounded p-2 mb-2 d-flex justify-content-between align-items-center",
+      tags$span(icon("play"), " Activities"), tags$strong(count, class = "text-info"))
   })
 
   output$vocab_pressures_infobox <- renderUI({
-    count <- 0
-    if (!is.null(vocabulary_data) && !is.null(vocabulary_data$pressures)) {
-      count <- nrow(vocabulary_data$pressures)
-    }
-
-    bs4InfoBox(
-      title = "Pressures",
-      value = count,
-      subtitle = "Environmental stressor categories",
-      icon = icon("triangle-exclamation"),
-      iconElevation = 2,
-      color = "danger",
-      gradient = TRUE,
-      width = 12,
-      fill = TRUE
-    )
+    count <- if (!is.null(vocabulary_data) && !is.null(vocabulary_data$pressures)) nrow(vocabulary_data$pressures) else 0
+    div(class = "border rounded p-2 mb-2 d-flex justify-content-between align-items-center",
+      tags$span(icon("triangle-exclamation"), " Pressures"), tags$strong(count, class = "text-danger"))
   })
 
   output$vocab_controls_infobox <- renderUI({
-    count <- 0
-    if (!is.null(vocabulary_data) && !is.null(vocabulary_data$controls)) {
-      count <- nrow(vocabulary_data$controls)
-    }
-
-    bs4InfoBox(
-      title = "Controls",
-      value = count,
-      subtitle = "Mitigation & protective measures",
-      icon = icon("shield-halved"),
-      iconElevation = 2,
-      color = "success",
-      gradient = TRUE,
-      width = 12,
-      fill = TRUE
-    )
+    count <- if (!is.null(vocabulary_data) && !is.null(vocabulary_data$controls)) nrow(vocabulary_data$controls) else 0
+    div(class = "border rounded p-2 mb-2 d-flex justify-content-between align-items-center",
+      tags$span(icon("shield-halved"), " Controls"), tags$strong(count, class = "text-success"))
   })
 
   output$vocab_consequences_infobox <- renderUI({
-    count <- 0
-    if (!is.null(vocabulary_data) && !is.null(vocabulary_data$consequences)) {
-      count <- nrow(vocabulary_data$consequences)
-    }
-
-    bs4InfoBox(
-      title = "Consequences",
-      value = count,
-      subtitle = "Environmental impact categories",
-      icon = icon("burst"),
-      iconElevation = 2,
-      color = "warning",
-      gradient = TRUE,
-      width = 12,
-      fill = TRUE
-    )
+    count <- if (!is.null(vocabulary_data) && !is.null(vocabulary_data$consequences)) nrow(vocabulary_data$consequences) else 0
+    div(class = "border rounded p-2 mb-2 d-flex justify-content-between align-items-center",
+      tags$span(icon("burst"), " Consequences"), tags$strong(count, class = "text-warning"))
   })
 
   # ===========================================================================

@@ -247,21 +247,11 @@ get_bowtie_tab_content <- function() {
       )
     ),
 
-    box(
-      title = tagList(icon("network-wired"), "Interactive Bowtie Diagram"),
-      status = "success",
-      solidHeader = TRUE,
-      width = 12,
-      maximizable = TRUE,
-      elevation = 2,
-      dropdownMenu = boxDropdown(
-        icon = icon("bars"),
-        boxDropdownItem("Refresh Diagram", id = "refresh_bowtie_menu", icon = icon("sync")),
-        boxDropdownItem("Export PNG", id = "export_bowtie_png_menu", icon = icon("image")),
-        boxDropdownItem("Export SVG", id = "export_bowtie_svg_menu", icon = icon("file-code")),
-        boxDropdownItem("Fit to Screen", id = "fit_bowtie_menu", icon = icon("expand"))
+    div(class = "mb-3", id = "bowtie-diagram-container",
+      div(class = "text-end mb-1",
+        actionButton("fullscreenBowtie", tagList(icon("expand"), "Fullscreen"),
+                     class = "btn-outline-secondary btn-sm")
       ),
-
       div(class = "network-container",
         withSpinner(visNetworkOutput("bowtieNetwork", height = "700px"))
       ),
@@ -611,47 +601,21 @@ get_vocabulary_tab_content <- function() {
   tagList(
     h2(tagList(icon("book"), "Vocabulary Management"), class = "mb-4"),
 
-    box(
-      title = tagList(icon("database"), "Vocabulary Statistics"),
-      status = "info",
-      solidHeader = TRUE,
-      width = 12,
-
-      fluidRow(
-        column(3,
-          valueBox(
-            value = textOutput("vocab_activities_count_box", inline = TRUE),
-            subtitle = "Activities",
-            icon = icon("play"),
-            color = "primary"
-          )
-        ),
-        column(3,
-          valueBox(
-            value = textOutput("vocab_pressures_count_box", inline = TRUE),
-            subtitle = "Pressures",
-            icon = icon("triangle-exclamation"),
-            color = "danger"
-          )
-        ),
-        column(3,
-          valueBox(
-            value = textOutput("vocab_controls_count_box", inline = TRUE),
-            subtitle = "Controls",
-            icon = icon("shield-halved"),
-            color = "success"
-          )
-        ),
-        column(3,
-          valueBox(
-            value = textOutput("vocab_consequences_count_box", inline = TRUE),
-            subtitle = "Consequences",
-            icon = icon("burst"),
-            color = "warning"
-          )
-        )
-      )
+    fluidRow(
+      column(3, div(class = "text-center p-2 border rounded",
+        h4(textOutput("vocab_activities_count_box", inline = TRUE), class = "mb-0 text-primary"),
+        tags$small("Activities"))),
+      column(3, div(class = "text-center p-2 border rounded",
+        h4(textOutput("vocab_pressures_count_box", inline = TRUE), class = "mb-0 text-danger"),
+        tags$small("Pressures"))),
+      column(3, div(class = "text-center p-2 border rounded",
+        h4(textOutput("vocab_controls_count_box", inline = TRUE), class = "mb-0 text-success"),
+        tags$small("Controls"))),
+      column(3, div(class = "text-center p-2 border rounded",
+        h4(textOutput("vocab_consequences_count_box", inline = TRUE), class = "mb-0 text-warning"),
+        tags$small("Consequences")))
     ),
+    br(),
 
     box(
       title = tagList(icon("search"), "Search Vocabulary"),

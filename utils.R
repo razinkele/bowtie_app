@@ -1867,14 +1867,14 @@ create_bowtie_nodes_fixed <- function(hazard_data, selected_problem, node_size, 
       sizes[esc_indices] <- node_size_numeric * 0.9  # Feedback #11: increased from 0.7
       font_sizes[esc_indices] <- 9  # Reduced from 10
 
-      # Set positions for escalation factors (near preventive controls) - FURTHER INCREASED SPACING
-      x_coords[esc_indices] <- -200  # Increased from -150
-      # Spread escalation factors vertically (offset from preventive controls) - FURTHER INCREASED SPACING
-      y_spacing <- if (length(escalation_factors) > 1) 180 else 0  # Increased from 120
-      y_offset <- if (exists("preventive_controls") && length(preventive_controls) > 0) 300 else 0  # Increased from 220
-      y_coords[esc_indices] <- seq(-(length(escalation_factors) - 1) * y_spacing / 2,
-                                    (length(escalation_factors) - 1) * y_spacing / 2,
-                                    length.out = length(escalation_factors)) + y_offset
+      # Set positions for escalation factors - aligned with central problem (x=0), spread above/below
+      x_coords[esc_indices] <- 0
+      y_spacing <- if (length(escalation_factors) > 1) 200 else 0
+      # Offset below the central problem to avoid overlap
+      y_offset <- 350
+      y_coords[esc_indices] <- seq(y_offset,
+                                    y_offset + (length(escalation_factors) - 1) * y_spacing,
+                                    length.out = length(escalation_factors))
 
       # Add tooltips for escalation factors
       for (i in seq_len(length(escalation_factors))) {
@@ -1926,17 +1926,6 @@ create_bowtie_nodes_fixed <- function(hazard_data, selected_problem, node_size, 
     }
   }
 
-  # Feedback #11: Calculate font.vadjust per node type - negative values pull label UP into shape
-  central_problem_idx <- which(groups == "central_problem")
-  font_vadjust_values <- rep(-30, length(ids))
-  font_vadjust_values[central_problem_idx] <- -40
-  prev_vadjust_idx <- which(groups == "preventive_control")
-  prot_vadjust_idx <- which(groups == "protective_mitigation")
-  esc_vadjust_idx <- which(groups == "escalation_factor")
-  if (length(prev_vadjust_idx) > 0) font_vadjust_values[prev_vadjust_idx] <- -20
-  if (length(prot_vadjust_idx) > 0) font_vadjust_values[prot_vadjust_idx] <- -20
-  if (length(esc_vadjust_idx) > 0) font_vadjust_values[esc_vadjust_idx] <- -20
-
   nodes <- data.frame(
     id = ids,
     label = labels,
@@ -1944,8 +1933,6 @@ create_bowtie_nodes_fixed <- function(hazard_data, selected_problem, node_size, 
     color = colors,
     shape = shapes,
     size = sizes,
-    font.size = font_sizes,
-    font.vadjust = font_vadjust_values,
     title = titles,
     x = x_coords,
     y = y_coords,

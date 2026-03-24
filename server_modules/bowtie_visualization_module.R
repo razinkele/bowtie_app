@@ -159,6 +159,24 @@ bowtie_visualization_module_server <- function(input, output, session, getCurren
   })
 
   # ===========================================================================
+  # FULLSCREEN TOGGLE
+  # ===========================================================================
+
+  observeEvent(input$fullscreenBowtie, {
+    shinyjs::runjs("
+      var el = document.getElementById('bowtie-diagram-container');
+      if (!document.fullscreenElement) {
+        el.requestFullscreen().then(function() {
+          el.style.background = 'white';
+          el.style.padding = '10px';
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    ")
+  })
+
+  # ===========================================================================
   # BOWTIE NETWORK VISUALIZATION
   # ===========================================================================
 
@@ -194,12 +212,12 @@ bowtie_visualization_module_server <- function(input, output, session, getCurren
                smooth = list(enabled = TRUE, type = "curvedCW", roundness = 0.2)) %>%
       visLayout(randomSeed = 123, improvedLayout = FALSE) %>%
       visPhysics(enabled = FALSE, stabilization = FALSE) %>%
-      visOptions(highlightNearest = list(enabled = TRUE, degree = 1, hideColor = "rgba(200,200,200,0.3)", hideLabel = FALSE),
-                nodesIdSelection = list(enabled = TRUE, style = "width: 250px; padding: 5px;"), collapse = FALSE,
+      visOptions(highlightNearest = list(enabled = TRUE, degree = 1, hideColor = "rgba(200,200,200,0.3)", labelOnly = FALSE),
+                nodesIdSelection = FALSE, collapse = FALSE,
                 manipulation = if(input$editMode) list(enabled = TRUE, addNode = TRUE, addEdge = TRUE,
                                                       editNode = TRUE, editEdge = TRUE, deleteNode = TRUE,
                                                       deleteEdge = TRUE) else list(enabled = FALSE)) %>%
-      visInteraction(navigationButtons = TRUE, dragNodes = TRUE,
+      visInteraction(navigationButtons = FALSE, dragNodes = TRUE,
                     dragView = TRUE, zoomView = TRUE,
                     zoomSpeed = 0.5) %>%
       visEvents(type = "once", afterDrawing = "function() { this.fit({animation: {duration: 500}}); }") %>%

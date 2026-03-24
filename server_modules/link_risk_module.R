@@ -402,57 +402,18 @@ init_link_risk_module <- function(input, output, session, getCurrentData,
 
     tagList(
       fluidRow(
-        column(4,
-          valueBox(
-            value = length(activities),
-            subtitle = "Activities",
-            icon = icon("play"),
-            color = "primary"
-          )
-        ),
-        column(4,
-          valueBox(
-            value = length(pressures),
-            subtitle = "Pressures",
-            icon = icon("triangle-exclamation"),
-            color = "danger"
-          )
-        ),
-        column(4,
-          valueBox(
-            value = length(controls),
-            subtitle = "Preventive Controls",
-            icon = icon("shield-halved"),
-            color = "success"
-          )
-        )
-      ),
-
-      fluidRow(
-        column(4,
-          valueBox(
-            value = length(problems),
-            subtitle = "Central Problems",
-            icon = icon("bullseye"),
-            color = "warning"
-          )
-        ),
-        column(4,
-          valueBox(
-            value = length(consequences),
-            subtitle = "Consequences",
-            icon = icon("burst"),
-            color = "orange"
-          )
-        ),
-        column(4,
-          valueBox(
-            value = length(protections),
-            subtitle = "Protective Controls",
-            icon = icon("shield"),
-            color = "info"
-          )
-        )
+        column(2, div(class = "text-center p-2 border rounded",
+          h4(length(activities), class = "mb-0 text-primary"), tags$small("Activities"))),
+        column(2, div(class = "text-center p-2 border rounded",
+          h4(length(pressures), class = "mb-0 text-danger"), tags$small("Pressures"))),
+        column(2, div(class = "text-center p-2 border rounded",
+          h4(length(controls), class = "mb-0 text-success"), tags$small("Preventive Controls"))),
+        column(2, div(class = "text-center p-2 border rounded",
+          h4(length(problems), class = "mb-0 text-warning"), tags$small("Central Problems"))),
+        column(2, div(class = "text-center p-2 border rounded",
+          h4(length(consequences), class = "mb-0 text-danger"), tags$small("Consequences"))),
+        column(2, div(class = "text-center p-2 border rounded",
+          h4(length(protections), class = "mb-0 text-info"), tags$small("Protective Controls")))
       ),
 
       hr(),

@@ -1389,58 +1389,32 @@ server <- function(input, output, session) {
   output$data_scenarios_infobox <- renderUI({
     data <- getCurrentData()
     req(data)
-
     total_rows <- nrow(data)
-
-    bs4InfoBox(
-      title = "Total Scenarios",
-      value = total_rows,
-      subtitle = "Complete bowtie pathways loaded",
-      icon = icon("chart-line"),
-      iconElevation = 2,
-      color = "primary",
-      gradient = TRUE,
-      width = 12,
-      fill = TRUE
-    )
+    div(class = "border rounded p-2 mb-2 d-flex justify-content-between align-items-center",
+      tags$span(icon("chart-line"), " Total Scenarios"), tags$strong(total_rows, class = "text-primary"))
   })
 
   output$data_elements_infobox <- renderUI({
     data <- getCurrentData()
     req(data)
-
-    # Count unique elements in loaded data
     counts <- list(
       activities = length(unique(data$Activity)),
       pressures = length(unique(data$Pressure)),
       controls = length(unique(data$Preventive_Control)),
       consequences = length(unique(data$Consequence))
     )
-
-    # Get vocabulary totals for comparison
     vocab_totals <- list(
       activities = if (!is.null(vocabulary_data$activities)) nrow(vocabulary_data$activities) else 0,
       pressures = if (!is.null(vocabulary_data$pressures)) nrow(vocabulary_data$pressures) else 0,
       controls = if (!is.null(vocabulary_data$controls)) nrow(vocabulary_data$controls) else 0,
       consequences = if (!is.null(vocabulary_data$consequences)) nrow(vocabulary_data$consequences) else 0
     )
-
-    # Calculate total used vs available
     total_used <- counts$activities + counts$pressures + counts$controls + counts$consequences
     total_available <- vocab_totals$activities + vocab_totals$pressures + vocab_totals$controls + vocab_totals$consequences
     usage_pct <- if (total_available > 0) round((total_used / total_available) * 100, 1) else 0
-
-    bs4InfoBox(
-      title = "Elements Used",
-      value = total_used,
-      subtitle = sprintf("%d of %d available (%s%%)", total_used, total_available, usage_pct),
-      icon = icon("layer-group"),
-      iconElevation = 2,
-      color = "success",
-      gradient = TRUE,
-      width = 12,
-      fill = TRUE
-    )
+    div(class = "border rounded p-2 mb-2 d-flex justify-content-between align-items-center",
+      tags$span(icon("layer-group"), " Elements Used"),
+      tags$strong(sprintf("%d / %d (%s%%)", total_used, total_available, usage_pct), class = "text-success"))
   })
 
   # Render Bowtie Diagram Tab Elements
