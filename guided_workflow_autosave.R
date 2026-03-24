@@ -232,15 +232,15 @@ init_workflow_autosave <- function(input, output, session, workflow_state) {
                 "A previous workflow session was found.<br>",
                 "<strong>Step ", restored$current_step, " of ", restored$total_steps, "</strong>",
                 if (!is.null(restored$project_data$project_name) && nchar(restored$project_data$project_name) > 0) {
-                  paste0("<br>Project: <em>", restored$project_data$project_name, "</em>")
+                  paste0("<br>Project: <em>", htmltools::htmlEscape(restored$project_data$project_name %||% ""), "</em>")
                 } else { "" }
               ))),
               hr(),
               p("Would you like to restore this session or start fresh?")
             ),
             footer = tagList(
-              actionButton("restore_yes", "Restore Session", class = "btn-primary", icon = icon("undo")),
-              actionButton("restore_no", "Start Fresh", class = "btn-secondary", icon = icon("file"))
+              actionButton(session$ns("restore_yes"), "Restore Session", class = "btn-primary", icon = icon("undo")),
+              actionButton(session$ns("restore_no"), "Start Fresh", class = "btn-secondary", icon = icon("file"))
             ),
             size = "m",
             easyClose = FALSE

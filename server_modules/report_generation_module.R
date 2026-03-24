@@ -607,11 +607,11 @@ generate_bowtie_section <- function(section, data) {
 
     html_content <- paste0(html_content,
       "<tr>",
-      "<td><strong>", data$Central_Problem[i], "</strong></td>",
-      "<td>", data$Activity[i], "</td>",
-      "<td>", data$Pressure[i], "</td>",
-      "<td>", ifelse(is.na(data$Preventive_Control[i]), "<em>None</em>", data$Preventive_Control[i]), "</td>",
-      "<td>", data$Consequence[i], "</td>",
+      "<td><strong>", htmltools::htmlEscape(as.character(data$Central_Problem[i])), "</strong></td>",
+      "<td>", htmltools::htmlEscape(as.character(data$Activity[i])), "</td>",
+      "<td>", htmltools::htmlEscape(as.character(data$Pressure[i])), "</td>",
+      "<td>", ifelse(is.na(data$Preventive_Control[i]), "<em>None</em>", htmltools::htmlEscape(as.character(data$Preventive_Control[i]))), "</td>",
+      "<td>", htmltools::htmlEscape(as.character(data$Consequence[i])), "</td>",
       "<td><span class='", risk_class, "'>", risk_score, "</span></td>",
       "</tr>\n"
     )
@@ -683,21 +683,21 @@ generate_vocabulary_section <- function(section, data) {
     "<ul class='styled'>\n"
   )
   for (act in unique(data$Activity)) {
-    if (!is.na(act)) html_content <- paste0(html_content, "<li>", act, "</li>\n")
+    if (!is.na(act)) html_content <- paste0(html_content, "<li>", htmltools::htmlEscape(as.character(act)), "</li>\n")
   }
   html_content <- paste0(html_content, "</ul>\n",
     "<h3>Pressures</h3>\n",
     "<ul class='styled'>\n"
   )
   for (pr in unique(data$Pressure)) {
-    if (!is.na(pr)) html_content <- paste0(html_content, "<li>", pr, "</li>\n")
+    if (!is.na(pr)) html_content <- paste0(html_content, "<li>", htmltools::htmlEscape(as.character(pr)), "</li>\n")
   }
   html_content <- paste0(html_content, "</ul>\n",
     "<h3>Consequences</h3>\n",
     "<ul class='styled'>\n"
   )
   for (cons in unique(data$Consequence)) {
-    if (!is.na(cons)) html_content <- paste0(html_content, "<li>", cons, "</li>\n")
+    if (!is.na(cons)) html_content <- paste0(html_content, "<li>", htmltools::htmlEscape(as.character(cons)), "</li>\n")
   }
   html_content <- paste0(html_content, "</ul>\n")
   return(html_content)
@@ -716,7 +716,7 @@ generate_data_tables_section <- function(section, data) {
   for (i in 1:min(20, length(problem_counts))) {
     html_content <- paste0(html_content,
       "<tr><td>", i, "</td>",
-      "<td>", names(problem_counts)[i], "</td>",
+      "<td>", htmltools::htmlEscape(as.character(names(problem_counts)[i])), "</td>",
       "<td>", problem_counts[i], "</td>",
       "<td>", round(problem_counts[i] / nrow(data) * 100, 1), "%</td></tr>\n"
     )
