@@ -1003,6 +1003,40 @@ get_feedback_content <- function() {
           )
         )
       )
+    ),
+
+    # Admin: Browse All Feedback
+    hr(),
+    div(class = "card",
+      div(class = "card-header bg-dark text-white d-flex justify-content-between align-items-center",
+        h5(icon("clipboard-list"), " All Feedback", class = "mb-0"),
+        div(
+          actionButton("refresh_feedback_table", tagList(icon("sync"), "Refresh"),
+                       class = "btn-outline-light btn-sm me-2"),
+          downloadButton("download_feedback_csv", tagList(icon("download"), "CSV"),
+                         class = "btn-outline-light btn-sm")
+        )
+      ),
+      div(class = "card-body",
+        fluidRow(
+          column(3,
+            selectInput("filter_feedback_type", "Filter by Type",
+              choices = c("All" = "all", "Bug" = "bug", "Suggestion" = "suggestion",
+                          "Feature" = "feature", "Comment" = "comment"),
+              width = "100%")
+          ),
+          column(3,
+            selectInput("filter_feedback_priority", "Filter by Priority",
+              choices = c("All" = "all", "Critical" = "critical", "High" = "high",
+                          "Medium" = "medium", "Low" = "low"),
+              width = "100%")
+          ),
+          column(6, class = "text-end pt-4",
+            uiOutput("feedback_summary_stats")
+          )
+        ),
+        DT::DTOutput("feedback_admin_table")
+      )
     )
   )
 }

@@ -114,5 +114,115 @@ feedback_module_server <- function(input, output, session) {
     tagList(items)
   })
 
+  # =========================================================================
+  # ADMIN: Browse All Feedback
+  # =========================================================================
+
+  # Helper to load all feedback as a data frame
+  load_all_feedback <- function() {
+    files <- list.files(feedback_dir, pattern = "\\.json$", full.names = TRUE)
+    if (length(files) == 0) return(data.frame())
+
+    rows <- lapply(files, function(f) {
+      tryCatch({
+        fb <- jsonlite::fromJSON(readLines(f, warn = FALSE))
+        data.frame(
+          ID = fb$id %||% "",
+          Timestamp = fb$timestamp %||% "",
+          Type = fb$type %||% "",
+          Area = fb$area %||% "",
+          Priority = fb$priority %||% "",
+          Subject = fb$subject %||% "",
+          Description = substr(fb$description %||% "", 1, 200),
+          Email = fb$email %||% "",
+          Version = fb$app_version %||% "",
+          stringsAsFactors = FALSE
+        )
+      }, error = function(e) NULL)
+    })
+    rows <- Filter(Negate(is.null), rows)
+    if (length(rows) == 0) return(data.frame())
+    df <- do.call(rbind, rows)
+    df[order(df$Timestamp, decreasing = TRUE), ]
+  }
+
+  # Reactive to reload feedback data
+  feedback_data <- reactiveVal(data.frame())
+
+  observe({
+    input$submit_feedback
+    input$refresh_feedback_table
+    feedback_data(load_all_feedback())
+  })
+
+  # Summary stats
+  output$feedback_summary_stats <- renderUI({
+    df <- feedback_data()
+    if (nrow(df) == 0) return(tags$span(class = "text-muted", "No feedback yet"))
+    n_bugs <- sum(df$Type == "bug")
+    n_suggestions <- sum(df$Type == "suggestion")
+    n_features <- sum(df$Type == "feature")
+    n_critical <- sum(df$Priority == "critical")
+    n_high <- sum(df$Priority == "high")
+    tagList(
+      tags$span(class = "badge bg-secondary me-1", paste(nrow(df), "total")),
+      if (n_bugs > 0) tags$span(class = "badge bg-danger me-1", paste(n_bugs, "bugs")),
+      if (n_suggestions > 0) tags$span(class = "badge bg-info me-1", paste(n_suggestions, "suggestions")),
+      if (n_features > 0) tags$span(class = "badge bg-success me-1", paste(n_features, "features")),
+      if (n_critical > 0) tags$span(class = "badge bg-danger me-1", paste(n_critical, "critical")),
+      if (n_high > 0) tags$span(class = "badge bg-warning me-1", paste(n_high, "high"))
+    )
+  })
+
+  # Filtered feedback table
+  output$feedback_admin_table <- DT::renderDT({
+    df <- feedback_data()
+    if (nrow(df) == 0) return(NULL)
+
+    # Apply filters
+    type_filter <- input$filter_feedback_type
+    if (!is.null(type_filter) && type_filter != "all") {
+      df <- df[df$Type == type_filter, , drop = FALSE]
+    }
+    priority_filter <- input$filter_feedback_priority
+    if (!is.null(priority_filter) && priority_filter != "all") {
+      df <- df[df$Priority == priority_filter, , drop = FALSE]
+    }
+
+    if (nrow(df) == 0) return(NULL)
+
+    DT::datatable(df,
+      options = list(
+        pageLength = 20,
+        dom = "ftp",
+        order = list(list(1, "desc")),
+        columnDefs = list(
+          list(width = "80px", targets = c(0)),
+          list(width = "120px", targets = c(1)),
+          list(width = "300px", targets = c(6))
+        )
+      ),
+      rownames = FALSE,
+      selection = "single",
+      class = "cell-border stripe compact",
+      filter = "top"
+    )
+  })
+
+  # Download all feedback as CSV
+  output$download_feedback_csv <- downloadHandler(
+    filename = function() {
+      paste0("feedback_export_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv")
+    },
+    content = function(file) {
+      df <- load_all_feedback()
+      if (nrow(df) == 0) {
+        writeLines("No feedback to export", file)
+        return()
+      }
+      write.csv(df, file, row.names = FALSE)
+    }
+  )
+
   bowtie_log("Feedback module initialized", level = "info")
 }
