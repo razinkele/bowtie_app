@@ -91,6 +91,7 @@ export_module_server <- function(input, output, session, getCurrentData) {
                       dragView = FALSE, zoomView = FALSE)
 
       temp_html <- tempfile(fileext = ".html")
+      on.exit(unlink(temp_html, force = TRUE), add = TRUE)
       visSave(network, temp_html, selfcontained = TRUE)
 
       if (requireNamespace("webshot2", quietly = TRUE)) {
@@ -98,10 +99,16 @@ export_module_server <- function(input, output, session, getCurrentData) {
           webshot2::webshot(temp_html, file, delay = 3, vwidth = 1200, vheight = 800)
         }, error = function(e) {
           log_error(paste("JPEG export error:", e$message))
-          writeLines(paste("Export failed:", e$message), file)
+          jpeg(file, width = 800, height = 200, quality = 90)
+          plot.new()
+          text(0.5, 0.5, paste("Export failed:", e$message), cex = 1.2)
+          dev.off()
         })
       } else {
-        writeLines("Image export requires the webshot2 R package. Please ask your administrator to install it.", file)
+        jpeg(file, width = 800, height = 200, quality = 90)
+        plot.new()
+        text(0.5, 0.5, "Image export requires webshot2 package.\nPlease ask your administrator to install it.", cex = 1.2)
+        dev.off()
       }
     }
   )
@@ -135,6 +142,7 @@ export_module_server <- function(input, output, session, getCurrentData) {
                       dragView = FALSE, zoomView = FALSE)
 
       temp_html <- tempfile(fileext = ".html")
+      on.exit(unlink(temp_html, force = TRUE), add = TRUE)
       visSave(network, temp_html, selfcontained = TRUE)
 
       if (requireNamespace("webshot2", quietly = TRUE)) {
@@ -142,10 +150,16 @@ export_module_server <- function(input, output, session, getCurrentData) {
           webshot2::webshot(temp_html, file, delay = 3, vwidth = 1200, vheight = 800)
         }, error = function(e) {
           log_error(paste("PNG export error:", e$message))
-          writeLines(paste("Export failed:", e$message), file)
+          png(file, width = 800, height = 200)
+          plot.new()
+          text(0.5, 0.5, paste("Export failed:", e$message), cex = 1.2)
+          dev.off()
         })
       } else {
-        writeLines("Image export requires the webshot2 R package. Please ask your administrator to install it.", file)
+        png(file, width = 800, height = 200)
+        plot.new()
+        text(0.5, 0.5, "Image export requires webshot2 package.\nPlease ask your administrator to install it.", cex = 1.2)
+        dev.off()
       }
     }
   )

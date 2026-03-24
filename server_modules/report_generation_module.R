@@ -146,7 +146,10 @@ report_generation_module_server <- function(input, output, session, currentData,
       data <- currentData()
 
       if (is.null(data) || nrow(data) == 0) {
-        writeLines("No data available. Please load or generate data before generating a report.", file)
+        pdf(file, width = 8, height = 2)
+        plot.new()
+        text(0.5, 0.5, "No data available.\nPlease load or generate data before generating a report.", cex = 1.2)
+        dev.off()
         return()
       }
 
@@ -163,6 +166,7 @@ report_generation_module_server <- function(input, output, session, currentData,
         # Try webshot2 for actual PDF conversion
         if (requireNamespace("webshot2", quietly = TRUE)) {
           temp_html <- tempfile(fileext = ".html")
+          on.exit(unlink(temp_html, force = TRUE), add = TRUE)
           writeLines(html_content, temp_html)
           tryCatch({
             webshot2::webshot(temp_html, file, delay = 2, vwidth = 900, vheight = 1200)
@@ -239,9 +243,7 @@ report_generation_module_server <- function(input, output, session, currentData,
         report_generated(TRUE)
       }, error = function(e) {
         log_error(paste("Word export error:", e$message))
-        # Fallback to text
-        text_content <- generate_text_report(content, data)
-        writeLines(text_content, file)
+        writeLines(paste("Report Generation Error:", e$message), file)
       })
     }
   )
