@@ -201,11 +201,14 @@ autosave_module_server <- function(input, output, session, getCurrentData, lang 
       autosaveVersion(autosaveVersion() + 1)
       lastAutosaveTime(Sys.time())
 
-      # Show notification if enabled
+      # Show notification if enabled (rate-limited to once per 30 seconds)
       if (isTRUE(input$autosave_notify)) {
-        notify_success(sprintf("✅ Autosaved at %s (v%d)",
-                 format(Sys.time(), "%H:%M:%S"),
-                 autosaveVersion()), duration = 3)
+        last_notify <- session$userData$last_autosave_notify_time
+        if (is.null(last_notify) || difftime(Sys.time(), last_notify, units = "secs") > 30) {
+          showNotification(sprintf("Autosaved at %s", format(Sys.time(), "%H:%M:%S")),
+                          type = "message", duration = 3, id = "autosave_notify")
+          session$userData$last_autosave_notify_time <- Sys.time()
+        }
       }
 
       log_debug(paste("Manual autosave completed. Version:", autosaveVersion()))

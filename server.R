@@ -1134,7 +1134,11 @@ server <- function(input, output, session) {
 
   # Automatic data integration: Watch for exported workflow data
   # Use ignoreNULL=FALSE to ensure trigger fires even when value changes from NULL
-  observeEvent(guided_workflow_state()$converted_main_data, {
+  # Watch both converted_main_data AND data_load_timestamp to catch re-completions
+  observeEvent({
+    list(guided_workflow_state()$converted_main_data,
+         guided_workflow_state()$data_load_timestamp)
+  }, {
     workflow_state <- guided_workflow_state()
     exported_data <- workflow_state$converted_main_data
 
@@ -1148,6 +1152,9 @@ server <- function(input, output, session) {
       editedData(exported_data)
       envDataGenerated(TRUE)
       hasData(TRUE)  # Enable menu items
+
+      # Clear bowtie node/edge cache to force re-render with new data
+      if (exists("clear_cache")) tryCatch(clear_cache(), error = function(e) NULL)
 
       # Update data version for reactive triggers
       dataVersion(dataVersion() + 1)
