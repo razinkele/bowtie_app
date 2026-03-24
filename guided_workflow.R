@@ -782,6 +782,9 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
       return()
     }
     
+    # Persist all reactiveVal item data to state (matches prev_step/goto_step behavior)
+    state <- persist_current_step_data(state)
+
     # Persist connection data when leaving steps 3, 4, 6 (reactiveVals in scope here)
     if (state$current_step == 3) {
       conn <- tryCatch(activity_pressure_connections(), error = function(e) NULL)
