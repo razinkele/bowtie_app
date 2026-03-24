@@ -111,7 +111,7 @@ if (file.exists("guided_workflow_conversion.R")) {
 #' @return DT::datatable object
 create_simple_datatable <- function(items, column_name, page_length = 25,
                                     show_search = FALSE, selection = "none",
-                                    enable_delete = TRUE) {
+                                    enable_delete = TRUE, ns_prefix = "") {
   if (is.null(items) || length(items) == 0) {
     dt_data <- setNames(data.frame(character(0), stringsAsFactors = FALSE), column_name)
     if (enable_delete) dt_data$Action <- character(0)
@@ -119,8 +119,8 @@ create_simple_datatable <- function(items, column_name, page_length = 25,
     dt_data <- setNames(data.frame(as.character(items), stringsAsFactors = FALSE), column_name)
     if (enable_delete) {
       dt_data$Action <- sapply(seq_along(items), function(i) {
-        sprintf('<button class="btn btn-danger btn-xs" onclick="Shiny.setInputValue(\'delete_item\', {type: \'%s\', index: %d, nonce: Math.random()})"><i class="fa fa-trash"></i></button>',
-                column_name, i)
+        sprintf('<button class="btn btn-danger btn-xs" onclick="Shiny.setInputValue(\'%sdelete_item\', {type: \'%s\', index: %d, nonce: Math.random()})"><i class="fa fa-trash"></i></button>',
+                ns_prefix, column_name, i)
       })
     }
   }
@@ -1225,12 +1225,12 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
   
   # Render selected activities table (uses helper function for consistency)
   output$selected_activities_table <- renderDT({
-    create_simple_datatable(selected_activities(), "Activity")
+    create_simple_datatable(selected_activities(), "Activity", ns_prefix = session$ns(""))
   })
 
   # Render selected pressures table (uses helper function for consistency)
   output$selected_pressures_table <- renderDT({
-    create_simple_datatable(selected_pressures(), "Pressure")
+    create_simple_datatable(selected_pressures(), "Pressure", ns_prefix = session$ns(""))
   })
   
   # Render activity-pressure connections table
@@ -1358,7 +1358,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
   
   # Render selected preventive controls table
   output$selected_preventive_controls_table <- renderDT({
-    create_simple_datatable(selected_preventive_controls(), "Preventive Control", page_length = 10)
+    create_simple_datatable(selected_preventive_controls(), "Preventive Control", page_length = 10, ns_prefix = session$ns(""))
   })
   
   # Render preventive control links table
@@ -1467,7 +1467,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
   
   # Render selected consequences table
   output$selected_consequences_table <- renderDT({
-    create_simple_datatable(selected_consequences(), "Consequence", page_length = 10)
+    create_simple_datatable(selected_consequences(), "Consequence", page_length = 10, ns_prefix = session$ns(""))
   })
   
   # Render consequence severity assessment table
@@ -1561,6 +1561,11 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
         if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
           state$project_data$connections_act_pres <- conn[conn$Activity != removed, , drop = FALSE]
         }
+        workflow_state(state)
+        notify_info("Item removed", duration = 2)
+      } else {
+        notify_warning("Item no longer at that position.", duration = 3)
+        return()
       }
     } else if (type == "Pressure") {
       items <- selected_pressures()
@@ -1572,6 +1577,11 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
         if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
           state$project_data$connections_act_pres <- conn[conn$Pressure != removed, , drop = FALSE]
         }
+        workflow_state(state)
+        notify_info("Item removed", duration = 2)
+      } else {
+        notify_warning("Item no longer at that position.", duration = 3)
+        return()
       }
     } else if (type == "Preventive Control") {
       items <- selected_preventive_controls()
@@ -1583,6 +1593,11 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
         if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
           state$project_data$connections_ctrl_pres <- conn[conn$Control != removed, , drop = FALSE]
         }
+        workflow_state(state)
+        notify_info("Item removed", duration = 2)
+      } else {
+        notify_warning("Item no longer at that position.", duration = 3)
+        return()
       }
     } else if (type == "Consequence") {
       items <- selected_consequences()
@@ -1594,6 +1609,11 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
         if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
           state$project_data$connections_cons_prot <- conn[conn$Consequence != removed, , drop = FALSE]
         }
+        workflow_state(state)
+        notify_info("Item removed", duration = 2)
+      } else {
+        notify_warning("Item no longer at that position.", duration = 3)
+        return()
       }
     } else if (type == "Protective Control") {
       items <- selected_protective_controls()
@@ -1605,22 +1625,33 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
         if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
           state$project_data$connections_cons_prot <- conn[conn$Control != removed, , drop = FALSE]
         }
+        workflow_state(state)
+        notify_info("Item removed", duration = 2)
+      } else {
+        notify_warning("Item no longer at that position.", duration = 3)
+        return()
       }
     } else if (type == "Escalation Factor") {
       items <- selected_escalation_factors()
       if (idx <= length(items)) {
         selected_escalation_factors(items[-idx])
         state$project_data$escalation_factors <- as.character(items[-idx])
+        workflow_state(state)
+        notify_info("Item removed", duration = 2)
+      } else {
+        notify_warning("Item no longer at that position.", duration = 3)
+        return()
       }
+    } else {
+      log_warning(paste("[DELETE] Unknown type:", type))
+      notify_warning("Could not remove item", duration = 3)
+      return()
     }
-
-    workflow_state(state)
-    notify_info("Item removed", duration = 2)
   })
 
   # Render selected protective controls table
   output$selected_protective_controls_table <- renderDT({
-    create_simple_datatable(selected_protective_controls(), "Protective Control", page_length = 10)
+    create_simple_datatable(selected_protective_controls(), "Protective Control", page_length = 10, ns_prefix = session$ns(""))
   })
   
   # Render protective control links table
@@ -1824,7 +1855,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
   
   # Render selected escalation factors table
   output$selected_escalation_factors_table <- renderDT({
-    create_simple_datatable(selected_escalation_factors(), "Escalation Factor", page_length = 10)
+    create_simple_datatable(selected_escalation_factors(), "Escalation Factor", page_length = 10, ns_prefix = session$ns(""))
   })
   
   # Render escalation factors affecting preventive controls
