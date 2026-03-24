@@ -954,12 +954,23 @@ ui <- dashboardPage(
   title = "Environmental Bowtie Risk Analysis",
 
   # Keepalive heartbeat — prevents WebSocket disconnect during idle periods
-  # Sends a ping every 30 seconds to keep the connection alive (Feedback #1)
   tags$script(HTML("
+    // Keepalive ping every 15 seconds (was 30)
     setInterval(function() {
       if (window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected()) {
         Shiny.setInputValue('keepalive', new Date().getTime());
       }
-    }, 30000);
+    }, 15000);
+
+    // Auto-reconnect banner on disconnect
+    $(document).on('shiny:disconnected', function(event) {
+      if (!document.getElementById('reconnect-banner')) {
+        var banner = document.createElement('div');
+        banner.id = 'reconnect-banner';
+        banner.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#dc3545;color:white;text-align:center;padding:10px;z-index:9999;';
+        banner.innerHTML = 'Connection lost. <a href=\"javascript:location.reload()\" style=\"color:white;text-decoration:underline;\">Click to reconnect</a>';
+        document.body.prepend(banner);
+      }
+    });
   "))
 )
