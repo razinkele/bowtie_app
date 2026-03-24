@@ -110,15 +110,21 @@ if (file.exists("guided_workflow_conversion.R")) {
 #' @param selection Selection mode: 'none', 'single', 'multiple' (default 'none')
 #' @return DT::datatable object
 create_simple_datatable <- function(items, column_name, page_length = 25,
-                                    show_search = FALSE, selection = "none") {
-  # Handle empty or NULL items
+                                    show_search = FALSE, selection = "none",
+                                    enable_delete = TRUE) {
   if (is.null(items) || length(items) == 0) {
     dt_data <- setNames(data.frame(character(0), stringsAsFactors = FALSE), column_name)
+    if (enable_delete) dt_data$Action <- character(0)
   } else {
     dt_data <- setNames(data.frame(as.character(items), stringsAsFactors = FALSE), column_name)
+    if (enable_delete) {
+      dt_data$Action <- sapply(seq_along(items), function(i) {
+        sprintf('<button class="btn btn-danger btn-xs" onclick="Shiny.setInputValue(\'delete_item\', {type: \'%s\', index: %d, nonce: Math.random()})"><i class="fa fa-trash"></i></button>',
+                column_name, i)
+      })
+    }
   }
 
-  # Determine DOM string based on options
   dom_string <- if (show_search) "ftp" else "t"
 
   DT::datatable(
@@ -135,6 +141,7 @@ create_simple_datatable <- function(items, column_name, page_length = 25,
     ),
     rownames = FALSE,
     selection = selection,
+    escape = FALSE,
     class = "cell-border stripe compact"
   )
 }
@@ -821,11 +828,15 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     
     # Update progress
     state$progress_percentage <- (length(state$completed_steps) / state$total_steps) * 100
-    
+
     workflow_state(state)
+    shinyjs::runjs("window.scrollTo({top: 0, behavior: 'smooth'});")
   })
   
   # Helper: persist current step's reactiveVal data into workflow state
+  # Used by prev_step and goto_step. Note: next_step has its own inline
+  # connection persistence (lines ~770-785) + save_step_data() for historical
+  # reasons. Steps 1-2 use form inputs read by save_step_data() directly.
   persist_current_step_data <- function(state) {
     current <- state$current_step
     if (current == 3) {
@@ -862,9 +873,10 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
       state <- persist_current_step_data(state)
       state$current_step <- state$current_step - 1
       workflow_state(state)
+      shinyjs::runjs("window.scrollTo({top: 0, behavior: 'smooth'});")
     }
   })
-  
+
   # Handle direct step navigation from sidebar
   observeEvent(input$goto_step, {
     state <- workflow_state()
@@ -875,6 +887,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
       state <- persist_current_step_data(state)
       state$current_step <- target_step
       workflow_state(state)
+      shinyjs::runjs("window.scrollTo({top: 0, behavior: 'smooth'});")
     } else {
       notify_warning(t("gw_complete_previous", lang()))
     }
@@ -1333,7 +1346,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
   
   # Render selected preventive controls table
   output$selected_preventive_controls_table <- renderDT({
-    create_simple_datatable(selected_preventive_controls(), "Control", page_length = 10)
+    create_simple_datatable(selected_preventive_controls(), "Preventive Control", page_length = 10)
   })
   
   # Render preventive control links table
@@ -1516,10 +1529,86 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     translation_added = "gw_added_protective",
     translation_exists = "gw_protective_exists"
   )
-  
+
+  # Unified delete handler for all item tables
+  observeEvent(input$delete_item, {
+    info <- input$delete_item
+    req(info$type, info$index)
+
+    type <- info$type
+    idx <- as.integer(info$index)
+    state <- workflow_state()
+
+    if (type == "Activity") {
+      items <- selected_activities()
+      if (idx <= length(items)) {
+        removed <- items[idx]
+        selected_activities(items[-idx])
+        state$project_data$activities <- as.character(items[-idx])
+        conn <- state$project_data$connections_act_pres
+        if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+          state$project_data$connections_act_pres <- conn[conn$Activity != removed, , drop = FALSE]
+        }
+      }
+    } else if (type == "Pressure") {
+      items <- selected_pressures()
+      if (idx <= length(items)) {
+        removed <- items[idx]
+        selected_pressures(items[-idx])
+        state$project_data$pressures <- as.character(items[-idx])
+        conn <- state$project_data$connections_act_pres
+        if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+          state$project_data$connections_act_pres <- conn[conn$Pressure != removed, , drop = FALSE]
+        }
+      }
+    } else if (type == "Preventive Control") {
+      items <- selected_preventive_controls()
+      if (idx <= length(items)) {
+        removed <- items[idx]
+        selected_preventive_controls(items[-idx])
+        state$project_data$preventive_controls <- as.character(items[-idx])
+        conn <- state$project_data$connections_ctrl_pres
+        if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+          state$project_data$connections_ctrl_pres <- conn[conn$Control != removed, , drop = FALSE]
+        }
+      }
+    } else if (type == "Consequence") {
+      items <- selected_consequences()
+      if (idx <= length(items)) {
+        removed <- items[idx]
+        selected_consequences(items[-idx])
+        state$project_data$consequences <- as.character(items[-idx])
+        conn <- state$project_data$connections_cons_prot
+        if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+          state$project_data$connections_cons_prot <- conn[conn$Consequence != removed, , drop = FALSE]
+        }
+      }
+    } else if (type == "Protective Control") {
+      items <- selected_protective_controls()
+      if (idx <= length(items)) {
+        removed <- items[idx]
+        selected_protective_controls(items[-idx])
+        state$project_data$protective_controls <- as.character(items[-idx])
+        conn <- state$project_data$connections_cons_prot
+        if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+          state$project_data$connections_cons_prot <- conn[conn$Control != removed, , drop = FALSE]
+        }
+      }
+    } else if (type == "Escalation Factor") {
+      items <- selected_escalation_factors()
+      if (idx <= length(items)) {
+        selected_escalation_factors(items[-idx])
+        state$project_data$escalation_factors <- as.character(items[-idx])
+      }
+    }
+
+    workflow_state(state)
+    notify_info("Item removed", duration = 2)
+  })
+
   # Render selected protective controls table
   output$selected_protective_controls_table <- renderDT({
-    create_simple_datatable(selected_protective_controls(), "Control", page_length = 10)
+    create_simple_datatable(selected_protective_controls(), "Protective Control", page_length = 10)
   })
   
   # Render protective control links table
