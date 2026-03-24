@@ -502,6 +502,7 @@ guided_workflow_ui <- function(id, current_lang = "en") {
 
 # Step UI generators, progress tracker, sidebar (extracted to guided_workflow_ui.R)
 source("guided_workflow_ui.R")
+source("guided_workflow_connection_review.R")
 
 # =============================================================================
 # SERVER FUNCTIONS
@@ -830,11 +831,6 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
       all_prot <- as.character(state$project_data$protective_controls %||% list())
       state$project_data$excluded_protective <- setdiff(all_prot, input$review_protective %||% character(0))
 
-      conn <- review_connections_data()
-      if (nrow(conn) > 0 && "enabled" %in% names(conn)) {
-        disabled_conn <- conn[!conn$enabled, c("from", "to", "type")]
-        state$project_data$disabled_connections <- disabled_conn
-      }
     }
 
     # Save data from current step
@@ -895,6 +891,12 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
       }
     } else if (current == 7) {
       state$project_data$escalation_factors <- as.character(selected_escalation_factors())
+    } else if (current == 8) {
+      tryCatch({
+        state$project_data$review_state <- conn_review_handle$get_review_state()
+      }, error = function(e) {
+        log_warning(paste("[PERSIST] Failed to save review state:", e$message))
+      })
     }
     state
   }
@@ -2361,12 +2363,6 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
   # STEP 8: Review & Adjust — Server Logic
   # =========================================================================
 
-  # Reactive store for connections data (with enabled toggles)
-  review_connections_data <- reactiveVal(data.frame(
-    from = character(0), to = character(0), type = character(0), enabled = logical(0),
-    stringsAsFactors = FALSE
-  ))
-
   # Build unified connections from project_data's three connection sources
   build_unified_connections <- function(pd) {
     rows <- list()
@@ -2448,8 +2444,15 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     updateCheckboxGroupInput(session, "review_protective",
       choices = protective, selected = setdiff(protective, excl_prot))
 
-    connections <- build_unified_connections(pd)
-    review_connections_data(connections)
+    # Restore connection review state if available
+    tryCatch({
+      saved_review <- pd$review_state
+      if (!is.null(saved_review)) {
+        conn_review_handle$set_review_state(saved_review)
+      }
+    }, error = function(e) {
+      log_warning(paste("[STEP 8] Failed to restore review state:", e$message))
+    })
   })
 
   # Select All / Deselect All button handlers
@@ -2518,13 +2521,6 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     selected <- length(input$review_protective)
     tags$span(class = "text-muted", paste(selected, "of", total, "included"))
   })
-  output$connections_count_summary <- renderUI({
-    conn <- review_connections_data()
-    total <- nrow(conn)
-    enabled <- sum(conn$enabled)
-    tags$span(class = "text-muted", paste(enabled, "of", total, "connections enabled"))
-  })
-
   # Read-only DT tables showing included items
   output$review_activities_table <- DT::renderDT({
     items <- input$review_activities
@@ -2562,89 +2558,41 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     }
   })
 
-  # Connections table with type filter
-  output$review_connections_table <- DT::renderDT({
-    conn <- review_connections_data()
-    if (nrow(conn) == 0) return(NULL)
+  # Connection review module — step-guarded to avoid re-fires on other steps
+  conn_review_connections <- reactiveVal(NULL)
+  observe({
+    req(current_step_reactive() == 8)
+    conn_review_connections(build_unified_connections(workflow_state()$project_data))
+  })
 
-    filter_type <- input$connection_type_filter
-    if (!is.null(filter_type) && filter_type != "All") {
-      type_map <- c(
-        "Activity -> Pressure" = "activity_pressure",
-        "Control -> Pressure" = "control_pressure",
-        "Consequence -> Protective" = "consequence_protective"
+  conn_review_handle <- connection_review_server(
+    "conn_review",
+    connections_reactive = reactive({ conn_review_connections() }),
+    element_selections_reactive = reactive({
+      list(
+        activities = input$review_activities %||% character(0),
+        pressures = input$review_pressures %||% character(0),
+        preventive_controls = input$review_preventive %||% character(0),
+        consequences = input$review_consequences %||% character(0),
+        protective_controls = input$review_protective %||% character(0)
       )
-      if (filter_type %in% names(type_map)) {
-        conn <- conn[conn$type == type_map[[filter_type]], ]
-      }
-    }
-
-    display_type <- dplyr::case_when(
-      conn$type == "activity_pressure" ~ "Activity -> Pressure",
-      conn$type == "control_pressure" ~ "Control -> Pressure",
-      conn$type == "consequence_protective" ~ "Consequence -> Protective",
-      TRUE ~ conn$type
-    )
-
-    display_df <- data.frame(
-      From = conn$from,
-      To = conn$to,
-      Type = display_type,
-      Enabled = ifelse(conn$enabled, "Yes", "No"),
-      stringsAsFactors = FALSE
-    )
-
-    DT::datatable(display_df, options = list(pageLength = 20, dom = 'tp'),
-                  rownames = FALSE, selection = 'single')
-  })
-
-  # Toggle connection enabled/disabled when row is clicked
-  observeEvent(input$review_connections_table_rows_selected, {
-    row <- input$review_connections_table_rows_selected
-    if (!is.null(row) && row > 0) {
-      conn <- review_connections_data()
-
-      # Map filtered row index to original data row
-      filter_type <- input$connection_type_filter
-      if (!is.null(filter_type) && filter_type != "All") {
-        type_map <- c(
-          "Activity -> Pressure" = "activity_pressure",
-          "Control -> Pressure" = "control_pressure",
-          "Consequence -> Protective" = "consequence_protective"
-        )
-        if (filter_type %in% names(type_map)) {
-          filtered_indices <- which(conn$type == type_map[[filter_type]])
-          if (row <= length(filtered_indices)) {
-            actual_row <- filtered_indices[row]
-          } else {
-            return()
-          }
-        } else {
-          actual_row <- row
-        }
-      } else {
-        actual_row <- row
-      }
-
-      if (actual_row <= nrow(conn)) {
-        conn$enabled[actual_row] <- !conn$enabled[actual_row]
-        review_connections_data(conn)
-      }
-    }
-  })
+    })
+  )
 
   # Reactive: final reviewed selections ready for conversion
   reviewed_selections <- reactive({
+    module_result <- tryCatch(conn_review_handle$result(), error = function(e) {
+      log_warning(paste("[REVIEW] Could not get review results:", e$message))
+      list(approved_connections = NULL, connection_properties = NULL)
+    })
     list(
       activities = input$review_activities %||% character(0),
       pressures = input$review_pressures %||% character(0),
       preventive_controls = input$review_preventive %||% character(0),
       consequences = input$review_consequences %||% character(0),
       protective_controls = input$review_protective %||% character(0),
-      connections = {
-        conn <- review_connections_data()
-        conn[conn$enabled, , drop = FALSE]
-      }
+      connections = module_result$approved_connections,
+      connection_properties = module_result$connection_properties
     )
   })
 

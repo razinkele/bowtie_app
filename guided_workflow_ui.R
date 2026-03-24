@@ -1042,23 +1042,10 @@ generate_step8_ui <- function(vocabulary_data = NULL, session = NULL, current_la
         DT::DTOutput(ns("review_protective_table"))
       ),
 
-      # Tab 6: Connections
+      # Tab 6: Connections — Card-based review module
       tabPanel("Connections",
         br(),
-        fluidRow(
-          column(6,
-            selectInput(ns("connection_type_filter"), "Filter by type:",
-                       choices = c("All", "Activity -> Pressure", "Control -> Pressure", "Consequence -> Protective"),
-                       selected = "All")
-          ),
-          column(6, class = "text-end",
-            uiOutput(ns("connections_count_summary"))
-          )
-        ),
-        br(),
-        DT::DTOutput(ns("review_connections_table")),
-        br(),
-        p(class = "text-muted small", "Click a row to toggle its connection on/off. Connections involving deselected elements are marked with a warning icon.")
+        connection_review_ui(ns("conn_review"))
       )
     )
   )
