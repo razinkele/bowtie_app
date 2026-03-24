@@ -85,18 +85,27 @@ CSS and auto-scroll JS are inline in the module via `tags$style()` and `tags$scr
   - Gray (0%)
 - "Approve All" / "Reject All" batch buttons
 
+### Card DOM ID Scheme
+
+Each card gets a unique DOM ID: `ns(paste0("card_", gsub("[^a-zA-Z0-9]", "_", composite_key)))`. Cards have CSS classes indicating status:
+- `class="conn-card conn-pending"` (default)
+- `class="conn-card conn-approved"` (after approve)
+- `class="conn-card conn-rejected"` (after reject)
+
+Auto-scroll JS uses `.conn-pending` class to find the next pending card.
+
 ### Auto-Scroll Behavior
 
 After clicking Approve or Reject:
-1. Mark the current card with approved/rejected styling
-2. Find the next pending card in the same batch
-3. Scroll to it smoothly
-4. If no more pending in this batch, show "Batch complete!" notification
-5. DOM retry: if target element not found, retry 3 times at 200ms intervals (SES pattern)
+1. Update the card's CSS class to `conn-approved` or `conn-rejected`
+2. If the next pending card is on the **current page**: scroll to it smoothly
+3. If the next pending card is on a **different page**: auto-advance to that page, then scroll after render (200ms delay for DOM)
+4. If **no more pending in this batch**: show "Batch complete!" notification
+5. DOM retry: if target element not found, retry 3 times at 200ms intervals
 
 ### Performance: Pagination for Large Batches
 
-If a batch has more than 20 connections, cards are paginated (20 per page) with Previous/Next page buttons. This prevents rendering 100+ slider inputs simultaneously. Cards render only for the current page.
+If a batch has more than 20 connections, cards are paginated (20 per page) with Previous/Next page buttons. This prevents rendering 100+ slider inputs simultaneously. Cards render only for the current page. The page state is tracked per batch in `review_state$current_page` (named list keyed by batch name).
 
 ## Data Flow
 
@@ -111,7 +120,17 @@ Connections where `enabled = FALSE` (from previous `disabled_connections` persis
 
 ### Element Checkbox Interaction
 
-The module receives `element_selections_reactive` — a reactive returning the current checkbox selections (which activities, pressures, etc. are checked). When an element is unchecked:
+The module receives `element_selections_reactive` — a reactive returning:
+```r
+list(
+  activities = c("Shipping operations", ...),      # Character vector of checked activity names
+  pressures = c("Chemical contamination", ...),    # Character vector of checked pressure names
+  preventive_controls = c("Speed limits", ...),
+  consequences = c("Habitat degradation", ...),
+  protective_controls = c("Marine protected areas", ...)
+)
+```
+These come from the existing Step 8 checkbox inputs (`input$review_activities`, etc.). When an element is unchecked:
 - Connection cards involving that element show a **warning badge** ("Element excluded")
 - These cards are **skipped by "Approve All"** operations
 - Users can still manually approve them (the warning is advisory, not blocking)
@@ -137,21 +156,61 @@ review_state <- reactiveValues(
 
 ### State Persistence (Back-Navigation)
 
-The module exposes a `get_review_state()` / `set_review_state()` interface. The parent's `persist_current_step_data` calls `get_review_state()` to serialize to `workflow_state()$project_data$review_state`. On re-entry, `set_review_state()` restores it. New connections (key not in approved/rejected) start as pending. Removed connections (key in approved/rejected but not in current data) are pruned.
+The module exposes `get_review_state()` and `set_review_state(saved)` functions (returned alongside the output reactive in a list).
 
-### Output
+**persist_current_step_data integration** — add `else if (current == 8)` branch:
+```r
+} else if (current == 8) {
+  state$project_data$review_state <- conn_review_handle$get_review_state()
+}
+```
 
-The module returns a reactive:
+**Restore on re-entry** — in the Step 8 init observer (`req(current_step_reactive() == 8)`):
+```r
+saved <- state$project_data$review_state
+if (!is.null(saved)) {
+  conn_review_handle$set_review_state(saved)
+}
+```
+
+State matching uses composite keys: new connections (key not in approved/rejected) start as pending. Removed connections are pruned.
+
+### Default Output (Before User Interaction / Step 8 Skipped)
+
+Before the user visits Step 8, or if Step 8 is skipped entirely (Step 7 → Step 9), the module returns:
 ```r
 list(
-  approved_connections = data.frame(from, to, type),  # Only approved
-  connection_properties = data.frame(
-    From, To, Type,
-    Likelihood, Severity, Confidence,
-    Notes
-  )
+  approved_connections = NULL,  # Signals "no review performed"
+  connection_properties = NULL
 )
 ```
+
+When `reviewed_selections` receives `NULL` from the module, it falls back to the existing behavior: all connections included with `Likelihood = 3, Severity = 3` (matching the current `convert_to_main_data_format()` defaults). This preserves backward compatibility.
+
+### Module Server Return Value
+
+The module server returns a **plain list** (not a reactive) containing:
+```r
+conn_review_handle <- connection_review_server("conn_review", connections_reactive, element_selections_reactive)
+
+# conn_review_handle is a list with 3 elements:
+# 1. A reactive for approved connections + properties
+conn_review_handle$result()  # Returns:
+#   list(
+#     approved_connections = data.frame(from, to, type),
+#     connection_properties = data.frame(From, To, Type, Likelihood, Severity, Confidence, Notes)
+#   )
+#   Returns list(approved_connections = NULL, connection_properties = NULL) before user interaction
+
+# 2. A function to get serializable state for persistence
+conn_review_handle$get_review_state()
+#   Returns: list(approved, rejected, amended_data) — all keyed by composite key
+
+# 3. A function to restore state from persistence
+conn_review_handle$set_review_state(saved)
+```
+
+The parent's `persist_current_step_data` uses `conn_review_handle$get_review_state()` (direct function call, not through a reactive). The parent's `reviewed_selections` reactive uses `conn_review_handle$result()` (calling the reactive).
 
 The parent's `reviewed_selections` reactive merges this with element checkbox selections:
 ```r
@@ -172,6 +231,18 @@ list(
 - `convert_to_main_data_format()` in `guided_workflow_conversion.R` — maps Likelihood/Severity per connection into the bowtie data frame's risk columns
 - Excel export — includes a "Connection Risk Assessment" sheet with the properties
 - The Bayesian network module can optionally use Confidence values as prior probability weights (future enhancement, not required for initial implementation)
+
+### Property Mapping Algorithm
+
+The current `convert_to_main_data_format()` builds the bowtie data frame by expanding combinations of activities, pressures, etc. into rows. Each row represents a pathway (Activity → Pressure → Central Problem → Consequence). The Likelihood/Severity are currently hardcoded as 3.
+
+With `connection_properties`, the mapping is:
+1. For each row in the bowtie data frame, look up the Activity→Pressure connection in `connection_properties` by matching `From == row$Activity` and `To == row$Pressure`
+2. If found, use that connection's Likelihood and Severity
+3. If not found (no matching approved connection), use defaults (3, 3)
+4. The `Confidence` and `Notes` columns are added to the data frame as additional columns (not used for risk calculation, but available for reporting)
+
+This is a left-join from the bowtie data frame to `connection_properties` on (From=Activity, To=Pressure). Consequence-side connections contribute to a separate `Consequence_Likelihood` / `Consequence_Severity` if the export schema supports it — otherwise they are included only in the "Connection Risk Assessment" Excel sheet.
 
 ## Files
 
@@ -220,3 +291,8 @@ list(
 - Pagination — correct page boundaries, page navigation
 - `reviewed_selections` — returns only approved connections with properties
 - Edge cases — all approved, all rejected, empty batches, single connection, connection removed after approval
+- Pagination + auto-scroll — cross-page navigation when next pending is on different page
+- Skip Step 8 — module returns NULL, convert_to_main_data_format uses defaults (3/3)
+- Property mapping — left-join from bowtie data frame to connection_properties produces correct Likelihood/Severity per row
+- Re-render stability — connections change while review in progress, approved state preserved by composite key
+- Batch operations during tab switch — approve all in one tab doesn't affect other tabs
