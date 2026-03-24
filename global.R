@@ -223,7 +223,8 @@ tryCatch({
   source("server_modules/help_module.R")
   source("server_modules/vocabulary_server_module.R")
   source("server_modules/link_risk_module.R")
-  log_success("   Server modules loaded successfully (13 modules)")
+  source("server_modules/feedback_module.R")
+  log_success("   Server modules loaded successfully (14 modules)")
 }, error = function(e) {
   log_warning(paste("Failed to load server modules:", e$message))
   log_info("   Application will use legacy inline server code")

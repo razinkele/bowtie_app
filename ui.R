@@ -234,6 +234,12 @@ ui <- dashboardPage(
           tabName = "about",
           icon = icon("info-circle")
         )
+      ),
+
+      menuItem(
+        text = "Feedback",
+        tabName = "feedback",
+        icon = icon("comment-dots")
       )
     )
   ),
@@ -946,6 +952,11 @@ ui <- dashboardPage(
       tabItem(
         tabName = "about",
         get_about_content()
+      ),
+
+      tabItem(
+        tabName = "feedback",
+        get_feedback_content()
       )
     )
   ),

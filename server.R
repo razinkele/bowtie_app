@@ -116,6 +116,8 @@ server <- function(input, output, session) {
   init_link_risk_module(input, output, session, getCurrentData,
                         currentData, editedData, dataVersion, lang)
 
+  feedback_module_server(input, output, session)
+
   # =============================================================================
   # SESSION CLEANUP HANDLER (v5.4.1 - Enhanced Multi-User Isolation)
   # =============================================================================

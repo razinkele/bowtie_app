@@ -1,0 +1,118 @@
+# =============================================================================
+# Feedback Module
+# server_modules/feedback_module.R
+# =============================================================================
+# Handles user feedback submission and storage
+# Feedback saved as JSON files in data/feedback/
+# =============================================================================
+
+feedback_module_server <- function(input, output, session) {
+
+  feedback_dir <- "data/feedback"
+  if (!dir.exists(feedback_dir)) {
+    dir.create(feedback_dir, recursive = TRUE, showWarnings = FALSE)
+  }
+
+  # Submit feedback
+  observeEvent(input$submit_feedback, {
+    subject <- trimws(input$feedback_subject %||% "")
+    description <- trimws(input$feedback_description %||% "")
+
+    if (nchar(subject) == 0 || nchar(description) == 0) {
+      output$feedback_status <- renderUI({
+        div(class = "alert alert-warning mt-2",
+            icon("exclamation-triangle"), " Please fill in both Subject and Description.")
+      })
+      return()
+    }
+
+    # Build feedback record
+    feedback <- list(
+      id = paste0("FB-", format(Sys.time(), "%Y%m%d-%H%M%S"), "-", sample(1000:9999, 1)),
+      timestamp = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
+      type = input$feedback_type %||% "comment",
+      area = input$feedback_area %||% "other",
+      subject = subject,
+      description = description,
+      priority = input$feedback_priority %||% "medium",
+      email = trimws(input$feedback_email %||% ""),
+      app_version = if (exists("APP_VERSION")) APP_VERSION else "unknown",
+      session_id = substr(session$token, 1, 8)
+    )
+
+    # Save as JSON
+    tryCatch({
+      file_name <- paste0(feedback$id, ".json")
+      file_path <- file.path(feedback_dir, file_name)
+      writeLines(jsonlite::toJSON(feedback, auto_unbox = TRUE, pretty = TRUE), file_path)
+
+      log_info(paste("[FEEDBACK] Saved:", feedback$id, "-", feedback$type, "-", feedback$subject))
+
+      # Clear form
+      updateTextInput(session, "feedback_subject", value = "")
+      updateTextAreaInput(session, "feedback_description", value = "")
+      updateTextInput(session, "feedback_email", value = "")
+      updateSelectInput(session, "feedback_type", selected = "bug")
+      updateSelectInput(session, "feedback_priority", selected = "medium")
+
+      output$feedback_status <- renderUI({
+        div(class = "alert alert-success mt-2",
+            icon("check-circle"), " Thank you! Your feedback has been submitted.",
+            br(), tags$small(class = "text-muted", paste("Reference:", feedback$id)))
+      })
+    }, error = function(e) {
+      log_error(paste("[FEEDBACK] Failed to save:", e$message))
+      output$feedback_status <- renderUI({
+        div(class = "alert alert-danger mt-2",
+            icon("exclamation-circle"), " Failed to submit feedback. Please try again.")
+      })
+    })
+  })
+
+  # Show recent submissions from this session
+  output$recent_feedback_list <- renderUI({
+    input$submit_feedback  # re-trigger on new submission
+
+    files <- list.files(feedback_dir, pattern = "\\.json$", full.names = TRUE)
+    if (length(files) == 0) {
+      return(tags$p(class = "text-muted", "No feedback submitted yet."))
+    }
+
+    # Sort by modification time, most recent first, show last 10
+    file_info <- file.info(files)
+    files <- files[order(file_info$mtime, decreasing = TRUE)]
+    files <- head(files, 10)
+
+    items <- lapply(files, function(f) {
+      tryCatch({
+        fb <- jsonlite::fromJSON(readLines(f, warn = FALSE))
+        type_badge <- switch(fb$type,
+          "bug" = tags$span(class = "badge bg-danger", "Bug"),
+          "suggestion" = tags$span(class = "badge bg-info", "Suggestion"),
+          "feature" = tags$span(class = "badge bg-success", "Feature"),
+          tags$span(class = "badge bg-secondary", "Comment")
+        )
+        priority_badge <- switch(fb$priority,
+          "critical" = tags$span(class = "badge bg-danger", "Critical"),
+          "high" = tags$span(class = "badge bg-warning", "High"),
+          "medium" = tags$span(class = "badge bg-info", "Medium"),
+          tags$span(class = "badge bg-secondary", "Low")
+        )
+        div(class = "border-bottom pb-2 mb-2",
+          div(type_badge, " ", priority_badge),
+          tags$strong(fb$subject),
+          br(),
+          tags$small(class = "text-muted", fb$timestamp)
+        )
+      }, error = function(e) NULL)
+    })
+
+    items <- Filter(Negate(is.null), items)
+    if (length(items) == 0) {
+      return(tags$p(class = "text-muted", "No feedback submitted yet."))
+    }
+    tagList(items)
+  })
+
+  bowtie_log("Feedback module initialized", level = "info")
+}

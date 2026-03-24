@@ -906,3 +906,103 @@ get_about_content <- function() {
     )
   )
 }
+
+# =============================================================================
+# FEEDBACK TAB CONTENT
+# =============================================================================
+get_feedback_content <- function() {
+  tagList(
+    h2(tagList(icon("comment-dots"), "Feedback & Bug Reports"), class = "mb-4"),
+
+    fluidRow(
+      column(8,
+        div(class = "card mb-4",
+          div(class = "card-header bg-primary text-white",
+            h5(icon("paper-plane"), " Submit Feedback", class = "mb-0")
+          ),
+          div(class = "card-body",
+            selectInput("feedback_type", "Type",
+              choices = c("Bug Report" = "bug",
+                          "Improvement Suggestion" = "suggestion",
+                          "Feature Request" = "feature",
+                          "General Comment" = "comment"),
+              width = "100%"
+            ),
+
+            selectInput("feedback_area", "Area of Application",
+              choices = c("Guided Workflow" = "workflow",
+                          "Bowtie Diagram" = "diagram",
+                          "Data Upload / Export" = "data",
+                          "Bayesian Network" = "bayesian",
+                          "Risk Analysis" = "risk",
+                          "User Interface / Design" = "ui",
+                          "Performance" = "performance",
+                          "Other" = "other"),
+              width = "100%"
+            ),
+
+            textInput("feedback_subject", "Subject",
+              placeholder = "Brief summary of your feedback",
+              width = "100%"
+            ),
+
+            textAreaInput("feedback_description", "Description",
+              placeholder = "Please describe the issue or suggestion in detail.\n\nFor bugs: What did you expect to happen? What happened instead? What steps lead to the issue?",
+              rows = 6,
+              width = "100%"
+            ),
+
+            selectInput("feedback_priority", "Priority (your assessment)",
+              choices = c("Low" = "low",
+                          "Medium" = "medium",
+                          "High" = "high",
+                          "Critical" = "critical"),
+              selected = "medium",
+              width = "100%"
+            ),
+
+            textInput("feedback_email", "Your email (optional)",
+              placeholder = "For follow-up questions",
+              width = "100%"
+            ),
+
+            br(),
+
+            actionButton("submit_feedback", tagList(icon("paper-plane"), " Submit Feedback"),
+              class = "btn-primary btn-lg w-100"
+            ),
+
+            br(), br(),
+            uiOutput("feedback_status")
+          )
+        )
+      ),
+
+      column(4,
+        div(class = "card mb-3",
+          div(class = "card-header bg-info text-white",
+            h6(icon("info-circle"), " Guidelines", class = "mb-0")
+          ),
+          div(class = "card-body",
+            tags$ul(class = "mb-0",
+              tags$li("Be as specific as possible"),
+              tags$li("For bugs, describe the steps to reproduce"),
+              tags$li("Mention which browser you are using"),
+              tags$li("Screenshots can be described in the text"),
+              tags$li("Your email is optional but helps us follow up")
+            )
+          )
+        ),
+
+        div(class = "card",
+          div(class = "card-header bg-success text-white",
+            h6(icon("history"), " Recent Submissions", class = "mb-0")
+          ),
+          div(class = "card-body",
+            uiOutput("recent_feedback_list")
+          )
+        )
+      )
+    )
+  )
+}
