@@ -245,14 +245,14 @@ connection_review_server <- function(id, connections_reactive, element_selection
           tags$button(
             class = "btn btn-outline-success btn-sm",
             onclick = sprintf(
-              "Shiny.setInputValue('%sapprove_all_batch', {batch: '%s', nonce: Math.random()})",
+              "Shiny.setInputValue('%sapprove_all_batch', {batch_key: '%s', nonce: Math.random()})",
               ns(""), batch_key),
             icon("check-double"), " Approve All"
           ),
           tags$button(
             class = "btn btn-outline-danger btn-sm",
             onclick = sprintf(
-              "Shiny.setInputValue('%sreject_all_batch', {batch: '%s', nonce: Math.random()})",
+              "Shiny.setInputValue('%sreject_all_batch', {batch_key: '%s', nonce: Math.random()})",
               ns(""), batch_key),
             icon("times-circle"), " Reject All"
           )
@@ -267,7 +267,7 @@ connection_review_server <- function(id, connections_reactive, element_selection
             tags$button(
               class = "btn btn-sm btn-outline-primary",
               onclick = sprintf(
-                "Shiny.setInputValue('%spage_change', {batch: '%s', dir: -1, nonce: Math.random()})",
+                "Shiny.setInputValue('%spage_prev', {batch_key: '%s', nonce: Math.random()})",
                 ns(""), batch_key),
               icon("chevron-left"), " Previous"
             )
@@ -280,7 +280,7 @@ connection_review_server <- function(id, connections_reactive, element_selection
             tags$button(
               class = "btn btn-sm btn-outline-primary",
               onclick = sprintf(
-                "Shiny.setInputValue('%spage_change', {batch: '%s', dir: 1, nonce: Math.random()})",
+                "Shiny.setInputValue('%spage_next', {batch_key: '%s', nonce: Math.random()})",
                 ns(""), batch_key),
               "Next ", icon("chevron-right")
             )
@@ -314,6 +314,137 @@ connection_review_server <- function(id, connections_reactive, element_selection
         card_css,
         do.call(tabsetPanel, c(tabs, list(id = ns("batch_tabset"))))
       )
+    })
+
+    # Auto-scroll JS — injected once into the page
+    scroll_js_injected <- FALSE
+    inject_scroll_js <- function() {
+      if (!scroll_js_injected) {
+        shinyjs::runjs("
+          window._connScrollTo = function(cardId, retries) {
+            retries = retries || 0;
+            var el = document.getElementById(cardId);
+            if (el) { el.scrollIntoView({behavior: 'smooth', block: 'center'}); }
+            else if (retries < 3) { setTimeout(function() { window._connScrollTo(cardId, retries + 1); }, 200); }
+          };
+        ")
+        scroll_js_injected <<- TRUE
+      }
+    }
+
+    scroll_to_next_pending <- function(current_key) {
+      all_keys <- isolate(conn_keys())
+      conn_data <- isolate(connections_reactive())
+      if (is.null(conn_data) || length(all_keys) == 0) return()
+
+      batch_type <- conn_data$type[all_keys == current_key][1]
+      batch_keys <- all_keys[conn_data$type == batch_type]
+      pending <- setdiff(batch_keys, c(review_state$approved, review_state$rejected))
+
+      if (length(pending) > 0) {
+        next_key <- pending[1]
+        next_idx <- which(batch_keys == next_key)
+        current_page <- review_state$current_page[[batch_type]] %||% 1
+        next_page <- ceiling(next_idx / CARDS_PER_PAGE)
+        if (next_page != current_page) {
+          review_state$current_page[[batch_type]] <- next_page
+        }
+        next_id <- ns(paste0("card_", safe_dom_id(next_key)))
+        inject_scroll_js()
+        shinyjs::runjs(sprintf("setTimeout(function() { window._connScrollTo('%s'); }, 300);", next_id))
+      } else {
+        if (exists("notify_info")) notify_info("Batch complete!", duration = 2)
+      }
+    }
+
+    # Single approve handler — receives key from onclick JS
+    observeEvent(input$approve_card, {
+      info <- input$approve_card
+      req(info$key)
+      k <- info$key
+      safe_k <- safe_dom_id(k)
+
+      lik <- input[[paste0("lik_", safe_k)]] %||% 3L
+      sev <- input[[paste0("sev_", safe_k)]] %||% 3L
+      conf <- input[[paste0("conf_", safe_k)]] %||% 3L
+      notes <- substr(input[[paste0("notes_", safe_k)]] %||% "", 1, 500)
+
+      review_state$amended_data[[k]] <- list(
+        likelihood = lik, severity = sev, confidence = conf, notes = notes)
+      review_state$approved <- union(review_state$approved, k)
+      review_state$rejected <- setdiff(review_state$rejected, k)
+
+      scroll_to_next_pending(k)
+    })
+
+    # Single reject handler
+    observeEvent(input$reject_card, {
+      info <- input$reject_card
+      req(info$key)
+      k <- info$key
+      review_state$rejected <- union(review_state$rejected, k)
+      review_state$approved <- setdiff(review_state$approved, k)
+      scroll_to_next_pending(k)
+    })
+
+    # Batch approve — receives batch key from onclick JS
+    observeEvent(input$approve_all_batch, {
+      info <- input$approve_all_batch
+      req(info$batch_key)
+      bk <- info$batch_key
+      conn <- connections_reactive()
+      keys <- conn_keys()
+      batch_keys <- keys[conn$type == bk]
+      pending <- setdiff(batch_keys, c(review_state$approved, review_state$rejected))
+      for (k in pending) {
+        review_state$approved <- union(review_state$approved, k)
+        if (is.null(review_state$amended_data[[k]])) {
+          review_state$amended_data[[k]] <- list(likelihood = 3L, severity = 3L, confidence = 3L, notes = "")
+        }
+      }
+      if (exists("notify_info")) notify_info(paste(length(pending), "connections approved"), duration = 2)
+    })
+
+    # Batch reject
+    observeEvent(input$reject_all_batch, {
+      info <- input$reject_all_batch
+      req(info$batch_key)
+      bk <- info$batch_key
+      conn <- connections_reactive()
+      keys <- conn_keys()
+      batch_keys <- keys[conn$type == bk]
+      review_state$rejected <- union(review_state$rejected, batch_keys)
+      review_state$approved <- setdiff(review_state$approved, batch_keys)
+      if (exists("notify_info")) notify_info("Batch rejected", duration = 2)
+    })
+
+    observeEvent(input$approve_all_remaining, {
+      keys <- conn_keys()
+      pending <- setdiff(keys, c(review_state$approved, review_state$rejected))
+      for (k in pending) {
+        review_state$approved <- union(review_state$approved, k)
+        if (is.null(review_state$amended_data[[k]])) {
+          review_state$amended_data[[k]] <- list(likelihood = 3L, severity = 3L, confidence = 3L, notes = "")
+        }
+      }
+      if (exists("notify_info")) notify_info(paste(length(pending), "connections approved"), duration = 3)
+    })
+
+    # Pagination — receives batch key from onclick JS
+    observeEvent(input$page_next, {
+      info <- input$page_next
+      req(info$batch_key)
+      bk <- info$batch_key
+      page <- review_state$current_page[[bk]] %||% 1
+      review_state$current_page[[bk]] <- page + 1
+    })
+
+    observeEvent(input$page_prev, {
+      info <- input$page_prev
+      req(info$batch_key)
+      bk <- info$batch_key
+      page <- review_state$current_page[[bk]] %||% 1
+      review_state$current_page[[bk]] <- max(1, page - 1)
     })
 
     # Result reactive
