@@ -141,7 +141,7 @@ create_simple_datatable <- function(items, column_name, page_length = 25,
     ),
     rownames = FALSE,
     selection = selection,
-    escape = FALSE,
+    escape = if (enable_delete) -2 else TRUE,  # Only allow HTML in Action column, escape user data
     class = "cell-border stripe compact"
   )
 }
@@ -2820,7 +2820,8 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
                        workflow_complete_reactive, lang,
                        selected_activities, selected_pressures,
                        selected_preventive_controls, selected_consequences,
-                       selected_protective_controls, selected_escalation_factors)
+                       selected_protective_controls, selected_escalation_factors,
+                       reviewed_selections = reviewed_selections)
 
   # =============================================================================
   # RETURN VALUE
