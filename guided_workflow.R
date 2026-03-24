@@ -1087,9 +1087,15 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
       }
 
       log_debug("[STATE SYNC] State sync completed. NOT touching input fields.")
+
+      # Restore connections from state if available
+      conn <- state$project_data$connections_act_pres
+      if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+        activity_pressure_connections(conn)
+      }
     }
   })
-  
+
   # =========================================================================
   # Factory function for "add item" observers
   # Replaces 5 identical ~60-line observeEvent handlers
@@ -1343,7 +1349,19 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     reactive_selected = selected_preventive_controls,
     state_key = "preventive_controls"
   )
-  
+
+  # Restore preventive control connections when entering Step 4
+  observe({
+    step_num <- current_step_reactive()
+    if (!is.null(step_num) && step_num == 4) {
+      state <- isolate(workflow_state())
+      conn <- state$project_data$connections_ctrl_pres
+      if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+        preventive_control_links(conn)
+      }
+    }
+  })
+
   # Handle "Add Preventive Control" button
   create_add_item_observer(
     add_button_id = "add_preventive_control",
@@ -1529,7 +1547,19 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     reactive_selected = selected_protective_controls,
     state_key = "protective_controls"
   )
-  
+
+  # Restore consequence-protective connections when entering Step 6
+  observe({
+    step_num <- current_step_reactive()
+    if (!is.null(step_num) && step_num == 6) {
+      state <- isolate(workflow_state())
+      conn <- state$project_data$connections_cons_prot
+      if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+        consequence_protective_links(conn)
+      }
+    }
+  })
+
   # Handle "Add Protective Control" button
   create_add_item_observer(
     add_button_id = "add_protective_control",
