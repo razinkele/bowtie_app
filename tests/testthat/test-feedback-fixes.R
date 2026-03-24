@@ -70,8 +70,9 @@ test_that("bowtie nodes have negative font.vadjust for label positioning", {
                                       show_risk_levels = TRUE,
                                       show_barriers = TRUE)
 
-  expect_true("font.vadjust" %in% names(nodes))
-  expect_true(all(nodes$font.vadjust < 0))
+  # font.vadjust was removed — vis.js flat column names don't work as nested font properties
+  # Labels now use vis.js default centering (vadjust = 0)
+  expect_false("font.vadjust" %in% names(nodes))
 })
 
 # ============================================================================
