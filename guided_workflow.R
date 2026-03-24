@@ -926,12 +926,12 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
 
   # Consolidated reactive state for all selected items
   selected_items_state <- reactiveVal(list(
-    activities = list(),
-    pressures = list(),
-    preventive_controls = list(),
-    consequences = list(),
-    protective_controls = list(),
-    escalation_factors = list()
+    activities = character(0),
+    pressures = character(0),
+    preventive_controls = character(0),
+    consequences = character(0),
+    protective_controls = character(0),
+    escalation_factors = character(0)
   ))
 
   # Accessor functions for backward compatibility and cleaner API
@@ -942,7 +942,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
   #' @return List of selected items
   get_selected_items <- function(item_type) {
     state <- selected_items_state()
-    if (item_type %in% names(state)) state[[item_type]] else list()
+    if (item_type %in% names(state)) state[[item_type]] else character(0)
   }
 
   #' Set selected items by type
@@ -956,8 +956,8 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
 
   # Individual reactive accessors (backward compatible with existing code)
   # These delegate to the consolidated state
-  selected_activities <- reactiveVal(list())
-  selected_pressures <- reactiveVal(list())
+  selected_activities <- reactiveVal(character(0))
+  selected_pressures <- reactiveVal(character(0))
 
   # Reactive values to track custom entries (not in vocabulary)
   custom_entries <- reactiveVal(list(
@@ -1369,7 +1369,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
 
   # Reactive values to store selected preventive controls
   # (Issue #1 note: Part of consolidated state - see selected_items_state above)
-  selected_preventive_controls <- reactiveVal(list())
+  selected_preventive_controls <- reactiveVal(character(0))
 
   # Sync with consolidated state
   observe({
@@ -1490,7 +1490,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
   
   # Reactive values to store selected consequences
   # (Issue #1 note: Part of consolidated state - see selected_items_state above)
-  selected_consequences <- reactiveVal(list())
+  selected_consequences <- reactiveVal(character(0))
 
   # Sync with consolidated state
   observe({
@@ -1567,7 +1567,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
   
   # Reactive values to store selected protective controls
   # (Issue #1 note: Part of consolidated state - see selected_items_state above)
-  selected_protective_controls <- reactiveVal(list())
+  selected_protective_controls <- reactiveVal(character(0))
 
   # Sync with consolidated state
   observe({
@@ -1784,7 +1784,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
   
   # Reactive values to store selected escalation factors
   # (Issue #1 note: Part of consolidated state - see selected_items_state above)
-  selected_escalation_factors <- reactiveVal(list())
+  selected_escalation_factors <- reactiveVal(character(0))
 
   # Sync with consolidated state
   observe({

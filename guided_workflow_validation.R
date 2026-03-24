@@ -114,7 +114,7 @@ validate_current_step <- function(state, input, current_lang = "en") {
           excluded_consequences = character(0)
         )
       } else {
-        list(activities = list(), pressures = list(), consequences = list(),
+        list(activities = character(0), pressures = character(0), consequences = character(0),
              excluded_activities = character(0), excluded_pressures = character(0),
              excluded_consequences = character(0))
       }
@@ -251,36 +251,36 @@ save_step_data <- function(state, input) {
   } else if (step == 3) {
     # Save activities and pressures data
     if (is.null(state$project_data$activities)) {
-      state$project_data$activities <- list()
+      state$project_data$activities <- character(0)
     }
     if (is.null(state$project_data$pressures)) {
-      state$project_data$pressures <- list()
+      state$project_data$pressures <- character(0)
     }
     # Note: Connection persistence (activity_pressure_connections) happens in
     # the next_step observer in guided_workflow.R where reactiveVals are in scope.
   } else if (step == 4) {
     # Save preventive controls data
     if (is.null(state$project_data$preventive_controls)) {
-      state$project_data$preventive_controls <- list()
+      state$project_data$preventive_controls <- character(0)
     }
     # Note: Connection persistence (preventive_control_links) happens in
     # the next_step observer in guided_workflow.R where reactiveVals are in scope.
   } else if (step == 5) {
     # Save consequences data
     if (is.null(state$project_data$consequences)) {
-      state$project_data$consequences <- list()
+      state$project_data$consequences <- character(0)
     }
   } else if (step == 6) {
     # Save protective controls data
     if (is.null(state$project_data$protective_controls)) {
-      state$project_data$protective_controls <- list()
+      state$project_data$protective_controls <- character(0)
     }
     # Note: Connection persistence (consequence_protective_links) happens in
     # the next_step observer in guided_workflow.R where reactiveVals are in scope.
   } else if (step == 7) {
     # Save escalation factors data
     if (is.null(state$project_data$escalation_factors)) {
-      state$project_data$escalation_factors <- list()
+      state$project_data$escalation_factors <- character(0)
     }
   } else if (step == 8) {
     # Review exclusions are saved by the next_step observer in guided_workflow.R

@@ -555,7 +555,20 @@ init_workflow_state <- function() {
       analysis_scope = NULL,
       # Example data for templates
       example_activities = character(0),
-      example_pressures = character(0)
+      example_pressures = character(0),
+      # Item vectors — must be character to avoid list() type corruption
+      activities = character(0),
+      pressures = character(0),
+      preventive_controls = character(0),
+      consequences = character(0),
+      protective_controls = character(0),
+      escalation_factors = character(0),
+      # Problem definition fields
+      problem_statement = "",
+      problem_category = "",
+      problem_details = "",
+      problem_scale = "",
+      problem_urgency = ""
     ),
     validation_status = list(),
     progress_percentage = 0,
