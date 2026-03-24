@@ -162,13 +162,158 @@ connection_review_server <- function(id, connections_reactive, element_selection
       )
     })
 
-    # Batch tabs placeholder — Task 3a fills this in
+    card_css <- tags$style(HTML("
+      .conn-card { border: 2px solid #dee2e6; border-radius: 8px; padding: 15px; margin-bottom: 10px; transition: all 0.3s; }
+      .conn-card.conn-approved { border-color: #28a745; background: #d4edda; }
+      .conn-card.conn-rejected { border-color: #dc3545; background: #f8d7da; opacity: 0.7; }
+      .conn-card .card-header-text { font-weight: bold; font-size: 1.1em; margin-bottom: 10px; }
+      .conn-card .slider-row { margin: 3px 0; }
+    "))
+
     output$review_batch_tabs <- renderUI({
       conn <- connections_reactive()
       if (is.null(conn) || nrow(conn) == 0) {
-        return(div(class = "alert alert-info", "No connections to review. Add elements and connections in previous steps."))
+        return(tagList(
+          card_css,
+          div(class = "alert alert-info", "No connections to review. Add elements and connections in previous steps.")
+        ))
       }
-      div(class = "alert alert-secondary", "Connection review cards loading... (batch tab rendering)")
+
+      batches <- categorize_bowtie_connections(conn)
+      elements <- element_selections_reactive()
+
+      tabs <- lapply(CONN_REVIEW_BATCHES, function(batch_def) {
+        batch_key <- batch_def$key
+        batch_df  <- batches[[batch_key]]
+        total_rows <- nrow(batch_df)
+
+        # Build key vector for this batch
+        batch_keys <- if (total_rows > 0) {
+          mapply(make_connection_key, batch_df$from, batch_df$to,
+                 batch_df$type, USE.NAMES = FALSE)
+        } else {
+          character(0)
+        }
+
+        # Progress badge
+        prog <- calculate_batch_progress(batch_keys, review_state$approved, review_state$rejected)
+        badge_label <- paste0(prog$approved, "/", prog$total)
+        badge_tag   <- tags$span(class = paste("badge ms-2", paste0("bg-", prog$color)), badge_label)
+
+        tab_label <- tagList(batch_def$label, badge_tag)
+
+        # Pagination
+        current_page <- review_state$current_page[[batch_key]] %||% 1L
+        current_page <- max(1L, as.integer(current_page))
+        total_pages  <- max(1L, ceiling(total_rows / CARDS_PER_PAGE))
+        current_page <- min(current_page, total_pages)
+
+        page_start <- (current_page - 1L) * CARDS_PER_PAGE + 1L
+        page_end   <- min(current_page * CARDS_PER_PAGE, total_rows)
+        page_rows  <- if (total_rows > 0) seq(page_start, page_end) else integer(0)
+
+        # Build cards for current page
+        cards <- lapply(page_rows, function(i) {
+          row  <- batch_df[i, , drop = FALSE]
+          key  <- batch_keys[i]
+          status <- if (key %in% review_state$approved) "approved"
+                    else if (key %in% review_state$rejected) "rejected"
+                    else "pending"
+          amended <- review_state$amended_data[[key]]
+
+          # Element exclusion warning
+          elem_warn <- FALSE
+          if (batch_key == "activity_pressure") {
+            from_ok <- isTRUE(row$from %in% (elements$activities %||% character(0)))
+            to_ok   <- isTRUE(row$to   %in% (elements$pressures  %||% character(0)))
+            elem_warn <- !from_ok || !to_ok
+          } else if (batch_key == "control_pressure") {
+            from_ok <- isTRUE(row$from %in% (elements$preventive_controls %||% character(0)))
+            elem_warn <- !from_ok
+          } else if (batch_key == "consequence_protective") {
+            from_ok <- isTRUE(row$from %in% (elements$consequences        %||% character(0)))
+            to_ok   <- isTRUE(row$to   %in% (elements$protective_controls %||% character(0)))
+            elem_warn <- !from_ok || !to_ok
+          }
+
+          build_connection_card(row, key, ns, status = status,
+                                amended = amended, element_warning = elem_warn)
+        })
+
+        # Approve All / Reject All buttons for the batch
+        batch_buttons <- div(class = "d-flex gap-2 mb-3",
+          tags$button(
+            class = "btn btn-outline-success btn-sm",
+            onclick = sprintf(
+              "Shiny.setInputValue('%sapprove_all_batch', {batch: '%s', nonce: Math.random()})",
+              ns(""), batch_key),
+            icon("check-double"), " Approve All"
+          ),
+          tags$button(
+            class = "btn btn-outline-danger btn-sm",
+            onclick = sprintf(
+              "Shiny.setInputValue('%sreject_all_batch', {batch: '%s', nonce: Math.random()})",
+              ns(""), batch_key),
+            icon("times-circle"), " Reject All"
+          )
+        )
+
+        # Pagination controls (only shown when more than one page)
+        pagination_ui <- if (total_pages > 1) {
+          prev_btn <- if (current_page <= 1) {
+            tags$button(class = "btn btn-sm btn-outline-secondary", disabled = "disabled",
+                        icon("chevron-left"), " Previous")
+          } else {
+            tags$button(
+              class = "btn btn-sm btn-outline-primary",
+              onclick = sprintf(
+                "Shiny.setInputValue('%spage_change', {batch: '%s', dir: -1, nonce: Math.random()})",
+                ns(""), batch_key),
+              icon("chevron-left"), " Previous"
+            )
+          }
+
+          next_btn <- if (current_page >= total_pages) {
+            tags$button(class = "btn btn-sm btn-outline-secondary", disabled = "disabled",
+                        "Next ", icon("chevron-right"))
+          } else {
+            tags$button(
+              class = "btn btn-sm btn-outline-primary",
+              onclick = sprintf(
+                "Shiny.setInputValue('%spage_change', {batch: '%s', dir: 1, nonce: Math.random()})",
+                ns(""), batch_key),
+              "Next ", icon("chevron-right")
+            )
+          }
+
+          div(class = "d-flex align-items-center gap-3 mt-3",
+            prev_btn,
+            tags$span(class = "text-muted small",
+                      paste0("Page ", current_page, " of ", total_pages)),
+            next_btn
+          )
+        } else {
+          NULL
+        }
+
+        tab_content <- tagList(
+          batch_buttons,
+          if (length(cards) == 0) {
+            div(class = "alert alert-secondary",
+                paste0("No ", batch_def$label, " connections to review."))
+          } else {
+            tagList(cards)
+          },
+          pagination_ui
+        )
+
+        tabPanel(tab_label, tab_content)
+      })
+
+      tagList(
+        card_css,
+        do.call(tabsetPanel, c(tabs, list(id = ns("batch_tabset"))))
+      )
     })
 
     # Result reactive
