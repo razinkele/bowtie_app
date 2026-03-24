@@ -130,7 +130,7 @@ list(
   protective_controls = c("Marine protected areas", ...)
 )
 ```
-These come from the existing Step 8 checkbox inputs (`input$review_activities`, etc.). When an element is unchecked:
+These come from the existing Step 8 checkbox inputs (`input$review_activities`, etc.). **NULL-safety:** Shiny checkbox inputs return `NULL` when nothing is selected. The parent wraps each with `%||% character(0)` before passing to the module. When an element is unchecked:
 - Connection cards involving that element show a **warning badge** ("Element excluded")
 - These cards are **skipped by "Approve All"** operations
 - Users can still manually approve them (the warning is advisory, not blocking)
@@ -232,35 +232,43 @@ list(
 - Excel export — includes a "Connection Risk Assessment" sheet with the properties
 - The Bayesian network module can optionally use Confidence values as prior probability weights (future enhancement, not required for initial implementation)
 
-### Property Mapping Algorithm
+### Property Mapping Strategy
 
-The current `convert_to_main_data_format()` builds the bowtie data frame by expanding combinations of activities, pressures, etc. into rows. Each row represents a pathway (Activity → Pressure → Central Problem → Consequence). The Likelihood/Severity are currently hardcoded as 3.
+**Important:** The current `convert_to_main_data_format()` builds the bowtie data frame via `rep_len()` vector recycling. Rows do NOT represent meaningful Activity→Pressure pairs — the function's own comment says "Row-level pairings from recycling are NOT meaningful relationships."
 
-With `connection_properties`, the mapping is:
-1. For each row in the bowtie data frame, look up the Activity→Pressure connection in `connection_properties` by matching `From == row$Activity` and `To == row$Pressure`
-2. If found, use that connection's Likelihood and Severity
-3. If not found (no matching approved connection), use defaults (3, 3)
-4. The `Confidence` and `Notes` columns are added to the data frame as additional columns (not used for risk calculation, but available for reporting)
+Therefore, `connection_properties` is NOT mapped into the recycled data frame via left-join. Instead:
 
-This is a left-join from the bowtie data frame to `connection_properties` on (From=Activity, To=Pressure). Consequence-side connections contribute to a separate `Consequence_Likelihood` / `Consequence_Severity` if the export schema supports it — otherwise they are included only in the "Connection Risk Assessment" Excel sheet.
+1. **Bowtie data frame:** Continues to use uniform `Likelihood = 3, Severity = 3` defaults for the main data frame (preserving backward compatibility with visualization and risk matrix). If `connection_properties` is non-NULL, the average Likelihood/Severity across all approved connections is used instead of 3.
+
+2. **Separate export:** `connection_properties` is exported as a standalone "Connection Risk Assessment" sheet in the Excel export (`guided_workflow_export.R`, in the `export_excel` handler). The sheet has columns: `from, to, type, likelihood, severity, confidence, notes, status` (status = "approved"). This preserves the per-connection granularity without breaking the recycled data frame structure.
+
+3. **Future enhancement:** If `convert_to_main_data_format` is ever refactored to produce one row per connection pair, the per-connection values can be mapped directly. This is NOT in scope for initial implementation.
+
+### Column Name Convention
+
+All data produced by the module uses **lowercase** column names (`from`, `to`, `type`) matching the `build_unified_connections()` output. The `connection_properties` data frame also uses lowercase: `from, to, type, likelihood, severity, confidence, notes`. No title-case columns.
 
 ## Files
 
 | File | Action | Description |
 |------|--------|-------------|
 | `guided_workflow_connection_review.R` | CREATE | New Shiny module: `connection_review_ui()` + `connection_review_server()` |
-| `guided_workflow_ui.R` | MODIFY | Replace Connections tab in `generate_step8_ui` with `connection_review_ui("conn_review")` |
+| `guided_workflow_ui.R` | MODIFY | Replace Connections tab in `generate_step8_ui` with `connection_review_ui(ns("conn_review"))` (ns() required for nested module) |
 | `guided_workflow.R` | MODIFY | Source new module, call `connection_review_server()`, replace old connections code, update `reviewed_selections` |
-| `guided_workflow_conversion.R` | MODIFY | Update `convert_to_main_data_format()` to use `connection_properties` for risk values |
+| `guided_workflow_conversion.R` | MODIFY | Update `convert_to_main_data_format()` to use average Likelihood/Severity from connection_properties |
+| `guided_workflow_export.R` | MODIFY | Add "Connection Risk Assessment" sheet to Excel export |
 | `tests/testthat/test-connection-review.R` | CREATE | Unit tests |
 
 ## What Gets Removed from guided_workflow.R
 
+- `review_connections_data` reactiveVal initialization (~line 2365)
+- `build_unified_connections()` call in the Step 8 init observer (~line 2451-2452)
 - `review_connections_table` renderDT
 - `connection_type_filter` selectInput and its handler
 - `review_connections_table_rows_selected` observeEvent (toggle handler)
 - `connections_count_summary` renderUI
-- `review_connections_data` reactiveVal (replaced by module's internal state)
+- The Step 8 `disabled_connections` persistence block in `next_step` handler (~lines 833-837) — replaced by `persist_current_step_data` step 8 branch
+- The same `disabled_connections` block in the `next_step` handler's Step 8 exclusions section (~lines 816-838) — replaced by module's review state
 
 ## What Gets Kept
 
@@ -293,6 +301,6 @@ This is a left-join from the bowtie data frame to `connection_properties` on (Fr
 - Edge cases — all approved, all rejected, empty batches, single connection, connection removed after approval
 - Pagination + auto-scroll — cross-page navigation when next pending is on different page
 - Skip Step 8 — module returns NULL, convert_to_main_data_format uses defaults (3/3)
-- Property mapping — left-join from bowtie data frame to connection_properties produces correct Likelihood/Severity per row
+- Property mapping — average Likelihood/Severity from approved connections used in data frame; per-connection detail in separate Excel sheet
 - Re-render stability — connections change while review in progress, approved state preserved by composite key
 - Batch operations during tab switch — approve all in one tab doesn't affect other tabs
