@@ -22,42 +22,49 @@ export_module_server <- function(input, output, session, getCurrentData) {
       paste("enhanced_bowtie_", gsub(" ", "_", input$selectedProblem), "_", Sys.Date(), ".html")
     },
     content = function(file) {
-      data <- getCurrentData()
-      req(data, input$selectedProblem)
+      tryCatch({
+        data <- getCurrentData()
+        req(data, input$selectedProblem)
 
-      if (!("Central_Problem" %in% names(data)) && "Problem" %in% names(data)) data$Central_Problem <- data$Problem
-      problem_data <- data[data$Central_Problem == input$selectedProblem, ]
-      nodes <- create_bowtie_nodes_fixed(problem_data, input$selectedProblem, 50, FALSE, TRUE)
-      edges <- create_bowtie_edges_fixed(problem_data, TRUE)
+        if (!("Central_Problem" %in% names(data)) && "Problem" %in% names(data)) data$Central_Problem <- data$Problem
+        problem_data <- data[data$Central_Problem == input$selectedProblem, ]
+        nodes <- create_bowtie_nodes_fixed(problem_data, input$selectedProblem, 50, FALSE, TRUE)
+        edges <- create_bowtie_edges_fixed(problem_data, TRUE)
 
-      network <- visNetwork(nodes, edges,
-                          main = paste("🌟 Enhanced Environmental Bowtie Analysis with Bayesian Networks:", input$selectedProblem),
-                          submain = paste("Generated on", Sys.Date(), "- with Bayesian network support"),
-                          footer = "🔧 ENHANCED: Activities → Pressures → Controls → Escalation → Central Problem → Mitigation → Consequences + Bayesian Networks") %>%
-        visNodes(borderWidth = 2, shadow = list(enabled = TRUE, size = 5),
-                font = list(color = "#2C3E50", face = "Arial")) %>%
-        visEdges(arrows = list(to = list(enabled = TRUE, scaleFactor = 1)),
-                smooth = list(enabled = TRUE, type = "curvedCW", roundness = 0.2)) %>%
-        visLayout(randomSeed = 123, improvedLayout = FALSE) %>%
-        visPhysics(enabled = FALSE, stabilization = FALSE) %>%
-        visLegend(useGroups = FALSE, addNodes = list(
-          list(label = "Activities (Human Actions)",
-               color = "#8E44AD", shape = "diamond", size = 15),
-          list(label = "Pressures (Environmental Threats)",
-               color = "#E74C3C", shape = "triangle", size = 15),
-          list(label = "Preventive Controls",
-               color = "#27AE60", shape = "square", size = 15),
-          list(label = "Escalation Factors",
-               color = "#F39C12", shape = "triangleDown", size = 15),
-          list(label = "Central Problem (Main Risk)",
-               color = "#C0392B", shape = "star", size = 18),
-          list(label = "Protective Mitigation",
-               color = "#3498DB", shape = "square", size = 15),
-          list(label = "Consequences (Impacts)",
-               color = "#E67E22", shape = "hexagon", size = 15)
-        ), position = "right", width = 0.25, ncol = 1)
+        network <- visNetwork(nodes, edges,
+                            main = paste("🌟 Enhanced Environmental Bowtie Analysis with Bayesian Networks:", input$selectedProblem),
+                            submain = paste("Generated on", Sys.Date(), "- with Bayesian network support"),
+                            footer = "🔧 ENHANCED: Activities → Pressures → Controls → Escalation → Central Problem → Mitigation → Consequences + Bayesian Networks") %>%
+          visNodes(borderWidth = 2, shadow = list(enabled = TRUE, size = 5),
+                  font = list(color = "#2C3E50", face = "Arial")) %>%
+          visEdges(arrows = list(to = list(enabled = TRUE, scaleFactor = 1)),
+                  smooth = list(enabled = TRUE, type = "curvedCW", roundness = 0.2)) %>%
+          visLayout(randomSeed = 123, improvedLayout = FALSE) %>%
+          visPhysics(enabled = FALSE, stabilization = FALSE) %>%
+          visLegend(useGroups = FALSE, addNodes = list(
+            list(label = "Activities (Human Actions)",
+                 color = "#8E44AD", shape = "diamond", size = 15),
+            list(label = "Pressures (Environmental Threats)",
+                 color = "#E74C3C", shape = "triangle", size = 15),
+            list(label = "Preventive Controls",
+                 color = "#27AE60", shape = "square", size = 15),
+            list(label = "Escalation Factors",
+                 color = "#F39C12", shape = "triangleDown", size = 15),
+            list(label = "Central Problem (Main Risk)",
+                 color = "#C0392B", shape = "star", size = 18),
+            list(label = "Protective Mitigation",
+                 color = "#3498DB", shape = "square", size = 15),
+            list(label = "Consequences (Impacts)",
+                 color = "#E67E22", shape = "hexagon", size = 15)
+          ), position = "right", width = 0.25, ncol = 1)
 
-      visSave(network, file, selfcontained = TRUE)
+        visSave(network, file, selfcontained = TRUE)
+      }, error = function(e) {
+        log_error(paste("[EXPORT] HTML export failed:", e$message))
+        writeLines(paste0("<html><body><h1>Export Failed</h1><p>",
+                         htmltools::htmlEscape(e$message),
+                         "</p></body></html>"), file)
+      })
     },
     contentType = "text/html"
   )

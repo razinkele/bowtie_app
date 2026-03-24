@@ -92,7 +92,10 @@ init_workflow_export <- function(input, output, session, workflow_state,
     state$workflow_complete <- TRUE
 
     # Convert workflow data to main application format
-    reviewed <- tryCatch(reviewed_selections(), error = function(e) NULL)
+    reviewed <- tryCatch(reviewed_selections(), error = function(e) {
+      log_warning(paste("[EXPORT] Could not retrieve reviewed selections:", e$message))
+      NULL
+    })
     converted_data <- convert_to_main_data_format(state$project_data, reviewed_selections = reviewed)
     state$converted_main_data <- converted_data
 
@@ -126,7 +129,10 @@ init_workflow_export <- function(input, output, session, workflow_state,
     state$workflow_complete <- TRUE
 
     # Convert workflow data to main application format
-    reviewed <- tryCatch(reviewed_selections(), error = function(e) NULL)
+    reviewed <- tryCatch(reviewed_selections(), error = function(e) {
+      log_warning(paste("[EXPORT] Could not retrieve reviewed selections:", e$message))
+      NULL
+    })
     converted_data <- convert_to_main_data_format(state$project_data, reviewed_selections = reviewed)
     state$converted_main_data <- converted_data
 
@@ -365,7 +371,10 @@ init_workflow_export <- function(input, output, session, workflow_state,
     tryCatch({
       # Always regenerate converted data to ensure fresh state trigger
       log_info("Preparing bowtie data for main application...")
-      reviewed <- tryCatch(reviewed_selections(), error = function(e) NULL)
+      reviewed <- tryCatch(reviewed_selections(), error = function(e) {
+        log_warning(paste("[EXPORT] Could not retrieve reviewed selections:", e$message))
+        NULL
+      })
       converted_data <- convert_to_main_data_format(state$project_data, reviewed_selections = reviewed)
 
       # Validate data
@@ -714,35 +723,44 @@ init_workflow_export <- function(input, output, session, workflow_state,
       paste0(gsub(" ", "_", project_name), "_bowtie_", Sys.Date(), ".json")
     },
     content = function(file) {
-      state_to_save <- workflow_state()
-      state_to_save$last_saved <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
-      state_to_save$app_version <- APP_CONFIG$VERSION %||% "5.4.0"
-      state_to_save$file_format <- "bowtie_workflow_v1"
+      tryCatch({
+        state_to_save <- workflow_state()
+        state_to_save$last_saved <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+        state_to_save$app_version <- APP_CONFIG$VERSION %||% "5.4.0"
+        state_to_save$file_format <- "bowtie_workflow_v1"
 
-      # Convert to JSON for browser-safe download
-      json_content <- jsonlite::toJSON(state_to_save, auto_unbox = TRUE, pretty = TRUE)
-      writeLines(json_content, file)
+        # Convert to JSON for browser-safe download
+        json_content <- jsonlite::toJSON(state_to_save, auto_unbox = TRUE, pretty = TRUE)
+        writeLines(json_content, file)
 
-      # Check if local storage mode is selected - save backup copy
-      storage_mode <- input$storage_mode
-      local_path <- input$local_folder_path
+        # Check if local storage mode is selected - save backup copy
+        storage_mode <- input$storage_mode
+        local_path <- input$local_folder_path
 
-      # Additionally save to local folder if that mode is selected
-      if (!is.null(storage_mode) && storage_mode == "local" &&
-          !is.null(local_path) && nchar(local_path) > 0 && dir.exists(local_path)) {
-        tryCatch({
-          project_name <- state_to_save$project_data$project_name %||% "untitled"
-          local_filename <- paste0(gsub(" ", "_", project_name), "_bowtie_", Sys.Date(), ".json")
-          local_filepath <- file.path(local_path, local_filename)
-          writeLines(json_content, local_filepath)
+        # Additionally save to local folder if that mode is selected
+        if (!is.null(storage_mode) && storage_mode == "local" &&
+            !is.null(local_path) && nchar(local_path) > 0 && dir.exists(local_path)) {
+          tryCatch({
+            project_name <- state_to_save$project_data$project_name %||% "untitled"
+            local_filename <- paste0(gsub(" ", "_", project_name), "_bowtie_", Sys.Date(), ".json")
+            local_filepath <- file.path(local_path, local_filename)
+            writeLines(json_content, local_filepath)
 
-          notify_info(paste("Also saved to local folder:", local_filename), duration = NOTIFICATION_DURATION_SUCCESS)
-        }, error = function(e) {
-          notify_warning(paste("Could not save to local folder:", e$message))
-        })
-      }
+            notify_info(paste("Also saved to local folder:", local_filename), duration = NOTIFICATION_DURATION_SUCCESS)
+          }, error = function(e) {
+            notify_warning(paste("Could not save to local folder:", e$message))
+          })
+        }
 
-      notify_success("Workflow saved successfully!", duration = NOTIFICATION_DURATION_SUCCESS)
+        notify_success("Workflow saved successfully!", duration = NOTIFICATION_DURATION_SUCCESS)
+      }, error = function(e) {
+        log_error(paste("[EXPORT] Workflow save failed:", e$message))
+        writeLines(jsonlite::toJSON(list(
+          error = TRUE,
+          message = paste("Save failed:", e$message),
+          timestamp = format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+        ), auto_unbox = TRUE, pretty = TRUE), file)
+      })
     },
     contentType = "application/json"  # JSON MIME type - browsers trust this
   )
