@@ -8,31 +8,47 @@ Replace the flat connections table in Step 8 (Review & Adjust) with a batch-tabb
 
 The current Step 8 has a DT table listing all connections with a click-to-toggle enabled/disabled mechanism and a type filter dropdown. Stakeholder feedback indicates this is not intuitive — users want to review connections grouped by type, with the ability to assess risk properties per connection.
 
-The SES Toolbox (`modules/connection_review_tabbed.R`) implements a sophisticated card-based review with 13 semantic batch categories, polarity/strength/confidence sliders, approve/reject per connection, batch operations, and auto-scroll. We adapt this pattern for the bowtie domain with 4 batch categories and risk-focused properties.
+The SES Toolbox (`modules/connection_review_tabbed.R`) implements a sophisticated card-based review with 13 semantic batch categories, polarity/strength/confidence sliders, approve/reject per connection, batch operations, and auto-scroll. We adapt this pattern for the bowtie domain with 3 batch categories and risk-focused properties.
+
+The workflow has 9 steps. Step 8 is "Review & Adjust" and Step 9 is "Finalize & Export".
 
 ## Architecture
 
 ### New Module: `guided_workflow_connection_review.R`
 
-A self-contained Shiny module with UI generator and server logic. Sourced by `guided_workflow.R` and wired into Step 8.
+A self-contained Shiny module using `moduleServer()` pattern. Sourced in `guided_workflow.R` (alongside other guided_workflow_*.R modules).
 
-**Exports:**
-- `connection_review_ui(ns, connections, batches)` — generates the full tabbed UI
-- `connection_review_server(input, output, session, connections_reactive, ns)` — returns a reactive with approved connections + amended properties
+**Module interface:**
+```r
+# UI: returns a uiOutput placeholder (dynamic rendering handled inside module)
+connection_review_ui <- function(id)
 
-### 4 Batch Categories (Bowtie Connection Types)
+# Server: takes connections reactive, returns reactive with approved connections + properties
+connection_review_server <- function(id, connections_reactive, element_selections_reactive)
+```
 
-| Batch | From Type | To Type | Icon |
-|-------|-----------|---------|------|
-| Activity → Pressure | Activity | Pressure | `arrow-right` |
-| Control → Pressure | Preventive Control | Pressure/Activity | `shield-halved` |
-| Consequence → Protective | Consequence | Protective Control | `life-ring` |
-| Escalation → Control | Escalation Factor | Control | `bolt` |
+The module owns all connection review state internally. The parent (`guided_workflow.R`) passes connections in and reads approved results out.
+
+**Dynamic UI re-rendering:** The module uses `renderUI()` internally to regenerate cards whenever the input `connections_reactive` changes (e.g., user navigates back, adds elements, returns to Step 8). On re-entry, existing review state is matched by composite key and preserved.
+
+### 3 Batch Categories (Bowtie Connection Types)
+
+| Batch | Type Key | From | To | Icon |
+|-------|----------|------|----|------|
+| Activity → Pressure | `activity_pressure` | Activity | Pressure | `arrow-right` |
+| Control → Pressure | `control_pressure` | Preventive Control | Pressure/Activity target | `shield-halved` |
+| Consequence → Protective | `consequence_protective` | Consequence | Protective Control | `life-ring` |
+
+**Note:** Escalation factors have no connection data frame in the current codebase — they exist as a flat list with no source→target pairs. Batch 4 (Escalation → Control) is omitted. If escalation connections are added in the future, a batch can be added to `categorize_bowtie_connections()`.
+
+### Connection Identity
+
+Each connection is identified by a **composite key**: `paste(from, to, type, sep = "|")`. This is used instead of row indices to ensure stability across back-navigation and data changes. The `approved`, `rejected`, and `amended_data` stores use this key.
 
 ### Connection Card Properties
 
 Each connection card displays:
-- **From → To** names (bold header)
+- **From → To** names (bold header, escaped with `htmltools::htmlEscape()`)
 - **Likelihood** slider (1-5, default 3) — "How likely is this pathway?"
 - **Severity** slider (1-5, default 3) — "How severe if this pathway is active?"
 - **Confidence** slider (1-5, default 3) — "How confident in this assessment?"
@@ -48,14 +64,16 @@ Each connection card displays:
 | Approved | Green (#28a745) | Light green (#d4edda) | 100% |
 | Rejected | Red (#dc3545) | Light red (#f8d7da) | 70% |
 
-### Overall Progress Dashboard (Top of Step 8)
+CSS and auto-scroll JS are inline in the module via `tags$style()` and `tags$script()` within the module's `renderUI()`, keeping the module self-contained.
+
+### Overall Progress Dashboard (Top of Connections Section)
 
 - Total connections count
 - Approved count (green badge)
 - Rejected count (red badge)
 - Pending count (gray badge)
-- Overall progress bar (% approved of total)
-- "Approve All Remaining" button — approves all pending with default values
+- Overall progress bar: **% approved out of total** (rejected connections count toward total, not excluded from denominator)
+- "Approve All Remaining" button — approves all pending connections (respects element checkbox exclusions — skips connections where either element is unchecked)
 
 ### Per-Tab Header
 
@@ -74,7 +92,11 @@ After clicking Approve or Reject:
 2. Find the next pending card in the same batch
 3. Scroll to it smoothly
 4. If no more pending in this batch, show "Batch complete!" notification
-5. DOM retry: if target element not found, retry 3 times at 200ms intervals
+5. DOM retry: if target element not found, retry 3 times at 200ms intervals (SES pattern)
+
+### Performance: Pagination for Large Batches
+
+If a batch has more than 20 connections, cards are paginated (20 per page) with Previous/Next page buttons. This prevents rendering 100+ slider inputs simultaneously. Cards render only for the current page.
 
 ## Data Flow
 
@@ -85,57 +107,86 @@ After clicking Approve or Reject:
 from | to | type | enabled
 ```
 
+Connections where `enabled = FALSE` (from previous `disabled_connections` persistence) are initially mapped to **rejected** status. All others start as **pending**.
+
+### Element Checkbox Interaction
+
+The module receives `element_selections_reactive` — a reactive returning the current checkbox selections (which activities, pressures, etc. are checked). When an element is unchecked:
+- Connection cards involving that element show a **warning badge** ("Element excluded")
+- These cards are **skipped by "Approve All"** operations
+- Users can still manually approve them (the warning is advisory, not blocking)
+
 ### Categorization
 
-New `categorize_bowtie_connections(conn)` function maps `type` column to batch:
-- `"activity_pressure"` → Batch 1
-- `"control_pressure"` → Batch 2
-- `"consequence_protective"` → Batch 3
-- Other → Batch 4 (Escalation, or uncategorized)
+`categorize_bowtie_connections(conn)` maps `type` column to batch:
+- `"activity_pressure"` → Batch 1 (Activity → Pressure)
+- `"control_pressure"` → Batch 2 (Control → Pressure)
+- `"consequence_protective"` → Batch 3 (Consequence → Protective)
 
-### Reactive State
+### Reactive State (Internal to Module)
 
 ```r
 review_state <- reactiveValues(
-  approved = integer(0),        # Vector of row indices
-  rejected = integer(0),        # Vector of row indices
-  amended_data = list(),        # List keyed by index: list(likelihood, severity, confidence, notes)
+  approved = character(0),      # Vector of composite keys
+  rejected = character(0),      # Vector of composite keys
+  amended_data = list(),        # Named list keyed by composite key:
+                                #   list(likelihood, severity, confidence, notes)
   batches = list()              # Categorized batch info
 )
 ```
 
+### State Persistence (Back-Navigation)
+
+The module exposes a `get_review_state()` / `set_review_state()` interface. The parent's `persist_current_step_data` calls `get_review_state()` to serialize to `workflow_state()$project_data$review_state`. On re-entry, `set_review_state()` restores it. New connections (key not in approved/rejected) start as pending. Removed connections (key in approved/rejected but not in current data) are pruned.
+
 ### Output
 
-`reviewed_selections` reactive returns:
+The module returns a reactive:
 ```r
 list(
-  activities = ...,             # Existing: character vector of included activities
-  pressures = ...,              # Existing: character vector of included pressures
-  preventive_controls = ...,    # Existing
-  consequences = ...,           # Existing
-  protective_controls = ...,    # Existing
-  connections = approved_conn,  # Data frame: only approved connections
+  approved_connections = data.frame(from, to, type),  # Only approved
   connection_properties = data.frame(
-    From = ..., To = ..., Type = ...,
-    Likelihood = ..., Severity = ..., Confidence = ...,
-    Notes = ...
+    From, To, Type,
+    Likelihood, Severity, Confidence,
+    Notes
   )
 )
 ```
+
+The parent's `reviewed_selections` reactive merges this with element checkbox selections:
+```r
+list(
+  activities = ...,             # From element checkboxes
+  pressures = ...,
+  preventive_controls = ...,
+  consequences = ...,
+  protective_controls = ...,
+  connections = module_output$approved_connections,
+  connection_properties = module_output$connection_properties
+)
+```
+
+### Downstream Consumption
+
+`connection_properties` is used by:
+- `convert_to_main_data_format()` in `guided_workflow_conversion.R` — maps Likelihood/Severity per connection into the bowtie data frame's risk columns
+- Excel export — includes a "Connection Risk Assessment" sheet with the properties
+- The Bayesian network module can optionally use Confidence values as prior probability weights (future enhancement, not required for initial implementation)
 
 ## Files
 
 | File | Action | Description |
 |------|--------|-------------|
-| `guided_workflow_connection_review.R` | CREATE | New module: UI + server for tabbed card review |
-| `guided_workflow_ui.R` | MODIFY | Replace connections tab content in `generate_step8_ui` with `connection_review_ui()` call |
-| `guided_workflow.R` | MODIFY | Source new module, wire up server, replace old connections table/toggle code, update `reviewed_selections` reactive |
-| `tests/testthat/test-connection-review.R` | CREATE | Unit tests for categorization, progress, state management |
+| `guided_workflow_connection_review.R` | CREATE | New Shiny module: `connection_review_ui()` + `connection_review_server()` |
+| `guided_workflow_ui.R` | MODIFY | Replace Connections tab in `generate_step8_ui` with `connection_review_ui("conn_review")` |
+| `guided_workflow.R` | MODIFY | Source new module, call `connection_review_server()`, replace old connections code, update `reviewed_selections` |
+| `guided_workflow_conversion.R` | MODIFY | Update `convert_to_main_data_format()` to use `connection_properties` for risk values |
+| `tests/testthat/test-connection-review.R` | CREATE | Unit tests |
 
 ## What Gets Removed from guided_workflow.R
 
-- `review_connections_table` renderDT (~line 2455)
-- `connection_type_filter` selectInput handler
+- `review_connections_table` renderDT
+- `connection_type_filter` selectInput and its handler
 - `review_connections_table_rows_selected` observeEvent (toggle handler)
 - `connections_count_summary` renderUI
 - `review_connections_data` reactiveVal (replaced by module's internal state)
@@ -150,17 +201,22 @@ list(
 ## Error Handling
 
 - **Empty batches:** Tab shows "No connections in this category" with gray "0" badge
-- **All approved shortcut:** "Approve All Remaining" approves every pending connection with default slider values (3/3/3)
+- **All approved shortcut:** "Approve All Remaining" approves every pending connection (skips those with excluded elements) with default slider values (3/3/3)
 - **Auto-scroll retry:** 3 attempts at 200ms intervals if DOM element not ready
-- **Back-navigation:** `persist_current_step_data` saves approved/rejected/amended lists to `workflow_state()$project_data$review_state`. On re-entering Step 8, state is restored
-- **Connection changes:** On re-entry, new connections (not in approved/rejected) start as pending. Removed connections are pruned from approved/rejected lists
+- **Back-navigation:** Module state saved/restored via `get_review_state()`/`set_review_state()` through `persist_current_step_data`
+- **Connection changes:** On re-entry, new connections (composite key not found) start as pending. Removed connections are pruned from approved/rejected
+- **Previously disabled:** Connections with `enabled = FALSE` from prior sessions start as rejected
 - **Slider validation:** Shiny sliderInput constrains 1-5. Notes capped at 500 chars via `maxlength` attribute
+- **Pagination:** Batches with 20+ connections paginated to prevent UI overload
 
 ## Testing
 
 - `categorize_bowtie_connections()` — mixed types, empty, single-type
-- `create_connection_card()` — valid HTML, correct ns prefix, slider IDs
+- Composite key generation — uniqueness, special characters in names
+- `create_connection_card()` — valid HTML, escaped names, correct ns prefix, slider IDs
 - Progress badge calculation — 0%, partial, 100%, color coding
-- State round-trip — JSON serialize/restore preserves approved/rejected/amended
+- State round-trip — JSON serialize/restore preserves approved/rejected/amended by composite key
+- Element exclusion — cards with excluded elements flagged, skipped by batch approve
+- Pagination — correct page boundaries, page navigation
 - `reviewed_selections` — returns only approved connections with properties
-- Edge cases — all approved, all rejected, empty, single connection
+- Edge cases — all approved, all rejected, empty batches, single connection, connection removed after approval
