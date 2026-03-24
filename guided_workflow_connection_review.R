@@ -256,7 +256,9 @@ connection_review_server <- function(id, connections_reactive, element_selection
             elem_warn <- !from_ok || !to_ok
           } else if (batch_key == "control_pressure") {
             from_ok <- isTRUE(row$from %in% (elements$preventive_controls %||% character(0)))
-            elem_warn <- !from_ok
+            to_ok   <- isTRUE(row$to %in% c(elements$activities %||% character(0),
+                                              elements$pressures  %||% character(0)))
+            elem_warn <- !from_ok || !to_ok
           } else if (batch_key == "consequence_protective") {
             from_ok <- isTRUE(row$from %in% (elements$consequences        %||% character(0)))
             to_ok   <- isTRUE(row$to   %in% (elements$protective_controls %||% character(0)))
@@ -424,27 +426,32 @@ connection_review_server <- function(id, connections_reactive, element_selection
       keys <- conn_keys()
       batch_keys <- keys[conn$type == bk]
       pending <- setdiff(batch_keys, c(review_state$approved, review_state$rejected))
-      # Filter out element-excluded connections
+
       elements <- tryCatch(element_selections_reactive(), error = function(e) NULL)
-      if (!is.null(elements)) {
-        pending <- Filter(function(k) {
-          parts <- strsplit(k, "\\|")[[1]]
-          conn_type <- parts[length(parts)]
-          from_name <- parts[1]
-          to_name <- if (length(parts) == 3) parts[2] else paste(parts[2:(length(parts)-1)], collapse = "|")
-          if (conn_type == "activity_pressure") {
-            return(from_name %in% (elements$activities %||% character(0)) &&
-                   to_name %in% (elements$pressures %||% character(0)))
-          } else if (conn_type == "control_pressure") {
-            return(from_name %in% (elements$preventive_controls %||% character(0)))
-          } else if (conn_type == "consequence_protective") {
-            return(from_name %in% (elements$consequences %||% character(0)) &&
-                   to_name %in% (elements$protective_controls %||% character(0)))
-          }
-          TRUE
-        }, pending)
-      }
+
       for (k in pending) {
+        # Direct row lookup instead of strsplit key parsing
+        idx <- which(keys == k)
+        if (length(idx) == 0) next
+        row <- conn[idx[1], ]
+
+        # Element exclusion check
+        skip <- FALSE
+        if (!is.null(elements)) {
+          if (bk == "activity_pressure") {
+            skip <- !(row$from %in% (elements$activities %||% character(0))) ||
+                    !(row$to %in% (elements$pressures %||% character(0)))
+          } else if (bk == "control_pressure") {
+            skip <- !(row$from %in% (elements$preventive_controls %||% character(0))) ||
+                    !(row$to %in% c(elements$activities %||% character(0),
+                                     elements$pressures %||% character(0)))
+          } else if (bk == "consequence_protective") {
+            skip <- !(row$from %in% (elements$consequences %||% character(0))) ||
+                    !(row$to %in% (elements$protective_controls %||% character(0)))
+          }
+        }
+        if (skip) next
+
         review_state$approved <- union(review_state$approved, k)
         if (is.null(review_state$amended_data[[k]])) {
           review_state$amended_data[[k]] <- list(likelihood = 3L, severity = 3L, confidence = 3L, notes = "")
@@ -467,29 +474,36 @@ connection_review_server <- function(id, connections_reactive, element_selection
     })
 
     observeEvent(input$approve_all_remaining, {
+      conn <- connections_reactive()
       keys <- conn_keys()
       pending <- setdiff(keys, c(review_state$approved, review_state$rejected))
-      # Filter out element-excluded connections
+
       elements <- tryCatch(element_selections_reactive(), error = function(e) NULL)
-      if (!is.null(elements)) {
-        pending <- Filter(function(k) {
-          parts <- strsplit(k, "\\|")[[1]]
-          conn_type <- parts[length(parts)]
-          from_name <- parts[1]
-          to_name <- if (length(parts) == 3) parts[2] else paste(parts[2:(length(parts)-1)], collapse = "|")
-          if (conn_type == "activity_pressure") {
-            return(from_name %in% (elements$activities %||% character(0)) &&
-                   to_name %in% (elements$pressures %||% character(0)))
-          } else if (conn_type == "control_pressure") {
-            return(from_name %in% (elements$preventive_controls %||% character(0)))
-          } else if (conn_type == "consequence_protective") {
-            return(from_name %in% (elements$consequences %||% character(0)) &&
-                   to_name %in% (elements$protective_controls %||% character(0)))
-          }
-          TRUE
-        }, pending)
-      }
+
       for (k in pending) {
+        # Direct row lookup instead of strsplit key parsing
+        idx <- which(keys == k)
+        if (length(idx) == 0) next
+        row <- conn[idx[1], ]
+        bk <- row$type
+
+        # Element exclusion check
+        skip <- FALSE
+        if (!is.null(elements)) {
+          if (bk == "activity_pressure") {
+            skip <- !(row$from %in% (elements$activities %||% character(0))) ||
+                    !(row$to %in% (elements$pressures %||% character(0)))
+          } else if (bk == "control_pressure") {
+            skip <- !(row$from %in% (elements$preventive_controls %||% character(0))) ||
+                    !(row$to %in% c(elements$activities %||% character(0),
+                                     elements$pressures %||% character(0)))
+          } else if (bk == "consequence_protective") {
+            skip <- !(row$from %in% (elements$consequences %||% character(0))) ||
+                    !(row$to %in% (elements$protective_controls %||% character(0)))
+          }
+        }
+        if (skip) next
+
         review_state$approved <- union(review_state$approved, k)
         if (is.null(review_state$amended_data[[k]])) {
           review_state$amended_data[[k]] <- list(likelihood = 3L, severity = 3L, confidence = 3L, notes = "")
