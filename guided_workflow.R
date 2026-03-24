@@ -1212,9 +1212,9 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
           saved_group <- if (!is.null(group_input_id)) input[[group_input_id]] else NULL
 
           # Clear item selection
-          updateSelectizeInput(session, session$ns(item_input_id), selected = character(0))
+          updateSelectizeInput(session, item_input_id, selected = character(0))
           if (is_custom) {
-            updateTextInput(session, session$ns(custom_text_id), value = "")
+            updateTextInput(session, custom_text_id, value = "")
           }
 
           # Restore parent group via JS if needed
@@ -1611,109 +1611,114 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
 
   # Unified delete handler for all item tables
   observeEvent(input$delete_item, {
-    info <- input$delete_item
-    req(info$type, info$index)
+    tryCatch({
+      info <- input$delete_item
+      req(info$type, info$index)
 
-    type <- info$type
-    idx <- as.integer(info$index)
-    state <- workflow_state()
+      type <- info$type
+      idx <- as.integer(info$index)
+      state <- workflow_state()
 
-    if (type == "Activity") {
-      items <- selected_activities()
-      if (idx <= length(items)) {
-        removed <- items[idx]
-        selected_activities(items[-idx])
-        state$project_data$activities <- as.character(items[-idx])
-        conn <- state$project_data$connections_act_pres
-        if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
-          state$project_data$connections_act_pres <- conn[conn$Activity != removed, , drop = FALSE]
+      if (type == "Activity") {
+        items <- selected_activities()
+        if (idx <= length(items)) {
+          removed <- items[idx]
+          selected_activities(items[-idx])
+          state$project_data$activities <- as.character(items[-idx])
+          conn <- state$project_data$connections_act_pres
+          if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+            state$project_data$connections_act_pres <- conn[conn$Activity != removed, , drop = FALSE]
+          }
+          workflow_state(state)
+          notify_info("Item removed", duration = 2)
+        } else {
+          notify_warning("Item no longer at that position.", duration = 3)
+          return()
         }
-        workflow_state(state)
-        notify_info("Item removed", duration = 2)
-      } else {
-        notify_warning("Item no longer at that position.", duration = 3)
-        return()
-      }
-    } else if (type == "Pressure") {
-      items <- selected_pressures()
-      if (idx <= length(items)) {
-        removed <- items[idx]
-        selected_pressures(items[-idx])
-        state$project_data$pressures <- as.character(items[-idx])
-        conn <- state$project_data$connections_act_pres
-        if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
-          state$project_data$connections_act_pres <- conn[conn$Pressure != removed, , drop = FALSE]
+      } else if (type == "Pressure") {
+        items <- selected_pressures()
+        if (idx <= length(items)) {
+          removed <- items[idx]
+          selected_pressures(items[-idx])
+          state$project_data$pressures <- as.character(items[-idx])
+          conn <- state$project_data$connections_act_pres
+          if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+            state$project_data$connections_act_pres <- conn[conn$Pressure != removed, , drop = FALSE]
+          }
+          workflow_state(state)
+          notify_info("Item removed", duration = 2)
+        } else {
+          notify_warning("Item no longer at that position.", duration = 3)
+          return()
         }
-        workflow_state(state)
-        notify_info("Item removed", duration = 2)
-      } else {
-        notify_warning("Item no longer at that position.", duration = 3)
-        return()
-      }
-    } else if (type == "Preventive Control") {
-      items <- selected_preventive_controls()
-      if (idx <= length(items)) {
-        removed <- items[idx]
-        selected_preventive_controls(items[-idx])
-        state$project_data$preventive_controls <- as.character(items[-idx])
-        conn <- state$project_data$connections_ctrl_pres
-        if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
-          state$project_data$connections_ctrl_pres <- conn[conn$Control != removed, , drop = FALSE]
+      } else if (type == "Preventive Control") {
+        items <- selected_preventive_controls()
+        if (idx <= length(items)) {
+          removed <- items[idx]
+          selected_preventive_controls(items[-idx])
+          state$project_data$preventive_controls <- as.character(items[-idx])
+          conn <- state$project_data$connections_ctrl_pres
+          if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+            state$project_data$connections_ctrl_pres <- conn[conn$Control != removed, , drop = FALSE]
+          }
+          workflow_state(state)
+          notify_info("Item removed", duration = 2)
+        } else {
+          notify_warning("Item no longer at that position.", duration = 3)
+          return()
         }
-        workflow_state(state)
-        notify_info("Item removed", duration = 2)
-      } else {
-        notify_warning("Item no longer at that position.", duration = 3)
-        return()
-      }
-    } else if (type == "Consequence") {
-      items <- selected_consequences()
-      if (idx <= length(items)) {
-        removed <- items[idx]
-        selected_consequences(items[-idx])
-        state$project_data$consequences <- as.character(items[-idx])
-        conn <- state$project_data$connections_cons_prot
-        if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
-          state$project_data$connections_cons_prot <- conn[conn$Consequence != removed, , drop = FALSE]
+      } else if (type == "Consequence") {
+        items <- selected_consequences()
+        if (idx <= length(items)) {
+          removed <- items[idx]
+          selected_consequences(items[-idx])
+          state$project_data$consequences <- as.character(items[-idx])
+          conn <- state$project_data$connections_cons_prot
+          if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+            state$project_data$connections_cons_prot <- conn[conn$Consequence != removed, , drop = FALSE]
+          }
+          workflow_state(state)
+          notify_info("Item removed", duration = 2)
+        } else {
+          notify_warning("Item no longer at that position.", duration = 3)
+          return()
         }
-        workflow_state(state)
-        notify_info("Item removed", duration = 2)
-      } else {
-        notify_warning("Item no longer at that position.", duration = 3)
-        return()
-      }
-    } else if (type == "Protective Control") {
-      items <- selected_protective_controls()
-      if (idx <= length(items)) {
-        removed <- items[idx]
-        selected_protective_controls(items[-idx])
-        state$project_data$protective_controls <- as.character(items[-idx])
-        conn <- state$project_data$connections_cons_prot
-        if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
-          state$project_data$connections_cons_prot <- conn[conn$Control != removed, , drop = FALSE]
+      } else if (type == "Protective Control") {
+        items <- selected_protective_controls()
+        if (idx <= length(items)) {
+          removed <- items[idx]
+          selected_protective_controls(items[-idx])
+          state$project_data$protective_controls <- as.character(items[-idx])
+          conn <- state$project_data$connections_cons_prot
+          if (!is.null(conn) && is.data.frame(conn) && nrow(conn) > 0) {
+            state$project_data$connections_cons_prot <- conn[conn$Control != removed, , drop = FALSE]
+          }
+          workflow_state(state)
+          notify_info("Item removed", duration = 2)
+        } else {
+          notify_warning("Item no longer at that position.", duration = 3)
+          return()
         }
-        workflow_state(state)
-        notify_info("Item removed", duration = 2)
+      } else if (type == "Escalation Factor") {
+        items <- selected_escalation_factors()
+        if (idx <= length(items)) {
+          selected_escalation_factors(items[-idx])
+          state$project_data$escalation_factors <- as.character(items[-idx])
+          workflow_state(state)
+          notify_info("Item removed", duration = 2)
+        } else {
+          notify_warning("Item no longer at that position.", duration = 3)
+          return()
+        }
       } else {
-        notify_warning("Item no longer at that position.", duration = 3)
+        log_warning(paste("[DELETE] Unknown type:", type))
+        notify_warning("Could not remove item", duration = 3)
         return()
       }
-    } else if (type == "Escalation Factor") {
-      items <- selected_escalation_factors()
-      if (idx <= length(items)) {
-        selected_escalation_factors(items[-idx])
-        state$project_data$escalation_factors <- as.character(items[-idx])
-        workflow_state(state)
-        notify_info("Item removed", duration = 2)
-      } else {
-        notify_warning("Item no longer at that position.", duration = 3)
-        return()
-      }
-    } else {
-      log_warning(paste("[DELETE] Unknown type:", type))
-      notify_warning("Could not remove item", duration = 3)
-      return()
-    }
+    }, error = function(e) {
+      log_error(paste("[DELETE] Error removing item:", e$message))
+      notify_error("Failed to remove item. Please try again.", duration = 5)
+    })
   })
 
   # Render selected protective controls table
@@ -1913,7 +1918,7 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
         notify_info(paste(t("gw_added_escalation", lang()), factor_name), duration = 2)
 
         # Clear the input
-        updateTextInput(session, session$ns("escalation_factor_input"), value = "")
+        updateTextInput(session, "escalation_factor_input", value = "")
       } else {
         notify_warning(t("gw_escalation_exists", lang()), duration = 2)
       }
