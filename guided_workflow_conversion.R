@@ -65,6 +65,17 @@ convert_to_main_data_format <- function(project_data, reviewed_selections = NULL
       length(protective_controls), length(escalation_factors), 1
     )
 
+    # Use average from connection properties if available
+    avg_likelihood <- 3L
+    avg_severity <- 3L
+    if (!is.null(reviewed_selections) && !is.null(reviewed_selections$connection_properties)) {
+      cp <- reviewed_selections$connection_properties
+      if (is.data.frame(cp) && nrow(cp) > 0) {
+        avg_likelihood <- as.integer(round(mean(cp$likelihood, na.rm = TRUE)))
+        avg_severity <- as.integer(round(mean(cp$severity, na.rm = TRUE)))
+      }
+    }
+
     bowtie_data <- data.frame(
       Activity = if (length(activities) > 0) rep_len(activities, n_rows) else NA_character_,
       Pressure = if (length(pressures) > 0) rep_len(pressures, n_rows) else NA_character_,
@@ -73,8 +84,8 @@ convert_to_main_data_format <- function(project_data, reviewed_selections = NULL
       Central_Problem = rep(central_problem, n_rows),
       Protective_Mitigation = if (length(protective_controls) > 0) rep_len(protective_controls, n_rows) else NA_character_,
       Consequence = if (length(consequences) > 0) rep_len(consequences, n_rows) else NA_character_,
-      Likelihood = 3L,
-      Severity = 3L,
+      Likelihood = avg_likelihood,
+      Severity = avg_severity,
       stringsAsFactors = FALSE
     )
 

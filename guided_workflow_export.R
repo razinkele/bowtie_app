@@ -227,6 +227,25 @@ init_workflow_export <- function(input, output, session, workflow_state,
           writeData(wb, "References", ref_sheet)
         }
 
+        # Add Connection Risk Assessment sheet if available
+        conn_props <- tryCatch({
+          rs <- reviewed_selections()
+          if (!is.null(rs$connection_properties)) {
+            cp <- rs$connection_properties
+            cp$status <- "approved"
+            # Sanitize notes against Excel formula injection
+            if ("notes" %in% names(cp)) {
+              cp$notes <- ifelse(grepl("^[=+\\-@\t]", cp$notes),
+                                 paste0("'", cp$notes), cp$notes)
+            }
+            cp
+          } else NULL
+        }, error = function(e) NULL)
+        if (!is.null(conn_props) && is.data.frame(conn_props) && nrow(conn_props) > 0) {
+          addWorksheet(wb, "Connection Risk Assessment")
+          writeData(wb, "Connection Risk Assessment", conn_props)
+        }
+
         # Save workbook
         saveWorkbook(wb, temp_file, overwrite = TRUE)
 
