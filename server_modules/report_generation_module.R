@@ -285,7 +285,9 @@ report_generation_module_server <- function(input, output, session, currentData,
         report_content(content)
         report_generated(TRUE)
       }, error = function(e) {
-        writeLines(paste("<html><body><h1>Report Generation Error</h1><p>", e$message, "</p></body></html>"), file)
+        writeLines(paste0("<html><body><h1>Report Generation Error</h1><p>",
+                          htmltools::htmlEscape(e$message),
+                          "</p></body></html>"), file)
       })
     },
     contentType = "text/html"

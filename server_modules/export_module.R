@@ -199,6 +199,10 @@ export_module_server <- function(input, output, session, getCurrentData) {
     content = function(file) {
       data <- getCurrentData()
       if (!is.null(data) && nrow(data) > 0) {
+        text_cols <- names(data)[sapply(data, is.character)]
+        for (col in text_cols) {
+          data[[col]] <- sanitize_excel_text(data[[col]])
+        }
         write.csv(data, file, row.names = FALSE)
       } else {
         # Write empty CSV with message
@@ -215,6 +219,10 @@ export_module_server <- function(input, output, session, getCurrentData) {
     content = function(file) {
       data <- getCurrentData()
       if (!is.null(data) && nrow(data) > 0) {
+        text_cols <- names(data)[sapply(data, is.character)]
+        for (col in text_cols) {
+          data[[col]] <- sanitize_excel_text(data[[col]])
+        }
         write.xlsx(data, file, rowNames = FALSE)
       } else {
         # Write empty Excel with message

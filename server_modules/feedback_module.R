@@ -228,6 +228,10 @@ feedback_module_server <- function(input, output, session) {
         writeLines("No feedback to export", file)
         return()
       }
+      text_cols <- names(df)[sapply(df, is.character)]
+      for (col in text_cols) {
+        df[[col]] <- sanitize_excel_text(df[[col]])
+      }
       write.csv(df, file, row.names = FALSE)
     }
   )
