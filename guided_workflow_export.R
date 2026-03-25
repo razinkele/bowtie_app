@@ -249,7 +249,10 @@ init_workflow_export <- function(input, output, session, workflow_state,
             }
             cp
           } else NULL
-        }, error = function(e) NULL)
+        }, error = function(e) {
+          log_warning(paste("[EXPORT] Connection Risk Assessment sheet skipped:", e$message))
+          NULL
+        })
         if (!is.null(conn_props) && is.data.frame(conn_props) && nrow(conn_props) > 0) {
           addWorksheet(wb, "Connection Risk Assessment")
           writeData(wb, "Connection Risk Assessment", conn_props)

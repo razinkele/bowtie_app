@@ -427,8 +427,16 @@ connection_review_server <- function(id, connections_reactive, element_selection
       batch_keys <- keys[conn$type == bk]
       pending <- setdiff(batch_keys, c(review_state$approved, review_state$rejected))
 
-      elements <- tryCatch(element_selections_reactive(), error = function(e) NULL)
+      elements <- tryCatch(element_selections_reactive(), error = function(e) {
+        log_warning(paste("[REVIEW] Cannot read element selections:", e$message))
+        NULL
+      })
+      if (is.null(elements)) {
+        showNotification("Cannot verify element exclusions. No connections approved.", type = "warning", duration = 4)
+        return()
+      }
 
+      approved_count <- 0L
       for (k in pending) {
         # Direct row lookup instead of strsplit key parsing
         idx <- which(keys == k)
@@ -453,11 +461,15 @@ connection_review_server <- function(id, connections_reactive, element_selection
         if (skip) next
 
         review_state$approved <- union(review_state$approved, k)
+        approved_count <- approved_count + 1L
         if (is.null(review_state$amended_data[[k]])) {
           review_state$amended_data[[k]] <- list(likelihood = 3L, severity = 3L, confidence = 3L, notes = "")
         }
       }
-      showNotification(paste(length(pending), "connections approved"), type = "message", duration = 2)
+      skipped <- length(pending) - approved_count
+      msg <- paste(approved_count, "connections approved")
+      if (skipped > 0) msg <- paste0(msg, " (", skipped, " excluded items skipped)")
+      showNotification(msg, type = "message", duration = 3)
     })
 
     # Batch reject
@@ -478,8 +490,16 @@ connection_review_server <- function(id, connections_reactive, element_selection
       keys <- conn_keys()
       pending <- setdiff(keys, c(review_state$approved, review_state$rejected))
 
-      elements <- tryCatch(element_selections_reactive(), error = function(e) NULL)
+      elements <- tryCatch(element_selections_reactive(), error = function(e) {
+        log_warning(paste("[REVIEW] Cannot read element selections:", e$message))
+        NULL
+      })
+      if (is.null(elements)) {
+        showNotification("Cannot verify element exclusions. No connections approved.", type = "warning", duration = 4)
+        return()
+      }
 
+      approved_count <- 0L
       for (k in pending) {
         # Direct row lookup instead of strsplit key parsing
         idx <- which(keys == k)
@@ -505,11 +525,15 @@ connection_review_server <- function(id, connections_reactive, element_selection
         if (skip) next
 
         review_state$approved <- union(review_state$approved, k)
+        approved_count <- approved_count + 1L
         if (is.null(review_state$amended_data[[k]])) {
           review_state$amended_data[[k]] <- list(likelihood = 3L, severity = 3L, confidence = 3L, notes = "")
         }
       }
-      showNotification(paste(length(pending), "connections approved"), type = "message", duration = 2)
+      skipped <- length(pending) - approved_count
+      msg <- paste(approved_count, "connections approved")
+      if (skipped > 0) msg <- paste0(msg, " (", skipped, " excluded items skipped)")
+      showNotification(msg, type = "message", duration = 3)
     })
 
     # Pagination — receives batch key from onclick JS
