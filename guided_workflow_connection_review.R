@@ -73,6 +73,20 @@ build_connection_card <- function(conn_row, key, ns, status = "pending",
   conf_val <- amended$confidence %||% 3L
   notes_val <- amended$notes %||% ""
 
+  # Use raw HTML inputs (not sliderInput/textInput) to avoid duplicate ID warnings on re-render
+  lik_id <- paste0("lik_", safe_key)
+  sev_id <- paste0("sev_", safe_key)
+  conf_id <- paste0("conf_", safe_key)
+  notes_id <- paste0("notes_", safe_key)
+
+  # JS to read slider values and send with approve
+  approve_js <- sprintf(
+    "var c=document.getElementById('%s'); var lik=c.querySelector('[data-field=\"lik\"]').value; var sev=c.querySelector('[data-field=\"sev\"]').value; var conf=c.querySelector('[data-field=\"conf\"]').value; var notes=c.querySelector('[data-field=\"notes\"]').value; Shiny.setInputValue('%sapprove_card', {key:'%s', lik:+lik, sev:+sev, conf:+conf, notes:notes, nonce:Math.random()})",
+    card_id, ns(""), js_key)
+  reject_js <- sprintf(
+    "Shiny.setInputValue('%sreject_card', {key:'%s', nonce:Math.random()})",
+    ns(""), js_key)
+
   tags$div(id = card_id, class = card_class,
     tags$div(class = "card-header-text",
       htmltools::HTML(htmltools::htmlEscape(as.character(conn_row$from))), " \u2192 ",
@@ -80,27 +94,34 @@ build_connection_card <- function(conn_row, key, ns, status = "pending",
     ),
     if (element_warning) tags$span(class = "badge bg-warning ms-2", "Element excluded"),
     tags$div(class = "slider-row",
-      sliderInput(ns(paste0("lik_", safe_key)), "Likelihood", min = 1, max = 5,
-                  value = lik_val, step = 1, width = "100%")
+      tags$label(paste0("Likelihood: ", lik_val), id = paste0(card_id, "_lik_label")),
+      tags$input(type = "range", min = "1", max = "5", value = as.character(lik_val), step = "1",
+                 `data-field` = "lik", style = "width:100%;",
+                 oninput = sprintf("document.getElementById('%s_lik_label').textContent='Likelihood: '+this.value", card_id))
     ),
     tags$div(class = "slider-row",
-      sliderInput(ns(paste0("sev_", safe_key)), "Severity", min = 1, max = 5,
-                  value = sev_val, step = 1, width = "100%")
+      tags$label(paste0("Severity: ", sev_val), id = paste0(card_id, "_sev_label")),
+      tags$input(type = "range", min = "1", max = "5", value = as.character(sev_val), step = "1",
+                 `data-field` = "sev", style = "width:100%;",
+                 oninput = sprintf("document.getElementById('%s_sev_label').textContent='Severity: '+this.value", card_id))
     ),
     tags$div(class = "slider-row",
-      sliderInput(ns(paste0("conf_", safe_key)), "Confidence", min = 1, max = 5,
-                  value = conf_val, step = 1, width = "100%")
+      tags$label(paste0("Confidence: ", conf_val), id = paste0(card_id, "_conf_label")),
+      tags$input(type = "range", min = "1", max = "5", value = as.character(conf_val), step = "1",
+                 `data-field` = "conf", style = "width:100%;",
+                 oninput = sprintf("document.getElementById('%s_conf_label').textContent='Confidence: '+this.value", card_id))
     ),
-    textInput(ns(paste0("notes_", safe_key)), NULL, value = notes_val,
-              placeholder = "Optional notes (max 500 chars)"),
+    tags$div(class = "mb-2",
+      tags$input(type = "text", `data-field` = "notes", value = notes_val,
+                 placeholder = "Optional notes (max 500 chars)", maxlength = "500",
+                 class = "form-control form-control-sm", style = "width:100%;")
+    ),
     tags$div(class = "d-flex gap-2 mt-2",
       tags$button(class = if (status == "approved") "btn btn-success btn-sm" else "btn btn-outline-success btn-sm",
-        onclick = sprintf("Shiny.setInputValue('%sapprove_card', {key: '%s', nonce: Math.random()})",
-                         ns(""), js_key),
+        onclick = approve_js,
         icon("check"), " Approve"),
       tags$button(class = if (status == "rejected") "btn btn-danger btn-sm" else "btn btn-outline-danger btn-sm",
-        onclick = sprintf("Shiny.setInputValue('%sreject_card', {key: '%s', nonce: Math.random()})",
-                         ns(""), js_key),
+        onclick = reject_js,
         icon("times"), " Reject")
     )
   )
@@ -387,17 +408,17 @@ connection_review_server <- function(id, connections_reactive, element_selection
       }
     }
 
-    # Single approve handler — receives key from onclick JS
+    # Single approve handler — receives key + slider values from onclick JS
     observeEvent(input$approve_card, {
       info <- input$approve_card
       req(info$key)
       k <- info$key
-      safe_k <- safe_dom_id(k)
 
-      lik <- input[[paste0("lik_", safe_k)]] %||% 3L
-      sev <- input[[paste0("sev_", safe_k)]] %||% 3L
-      conf <- input[[paste0("conf_", safe_k)]] %||% 3L
-      notes <- substr(input[[paste0("notes_", safe_k)]] %||% "", 1, 500)
+      # Read slider values from JS payload (sent by onclick, not from Shiny input bindings)
+      lik <- as.integer(info$lik %||% 3L)
+      sev <- as.integer(info$sev %||% 3L)
+      conf <- as.integer(info$conf %||% 3L)
+      notes <- substr(as.character(info$notes %||% ""), 1, 500)
 
       review_state$amended_data[[k]] <- list(
         likelihood = lik, severity = sev, confidence = conf, notes = notes)
