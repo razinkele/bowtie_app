@@ -3126,6 +3126,19 @@ generate_comprehensive_environmental_data <- function(num_scenarios = 100,
   return(df)
 }
 
+#' Sanitize text for Excel/CSV export against formula injection (OWASP)
+#' Prefixes cells starting with =, +, -, @, tab, CR, LF with a single quote
+#' @param x Character vector to sanitize
+#' @return Sanitized character vector
+sanitize_excel_text <- function(x) {
+  if (is.null(x) || length(x) == 0) return(x)
+  x <- as.character(x)
+  x[is.na(x)] <- ""
+  needs_prefix <- grepl("^[=+\\-@\t\r\n]", x)
+  x[needs_prefix] <- paste0("'", x[needs_prefix])
+  x
+}
+
 app_message("🎉 v5.1.0 Environmental Bowtie Risk Analysis Utilities Loaded", level = "success")
 app_message("✅ Protective mitigation connections")
 app_message("🖼️ PNG image support enabled")

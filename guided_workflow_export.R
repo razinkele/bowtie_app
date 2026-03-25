@@ -14,15 +14,6 @@
 #     - Download handler (JSON format)
 # =============================================================================
 
-# Shared Excel formula injection protection (OWASP recommendation)
-sanitize_excel_text <- function(x) {
-  if (is.null(x) || length(x) == 0) return(x)
-  x <- as.character(x)
-  x[is.na(x)] <- ""
-  needs_prefix <- grepl("^[=+\\-@\t\r\n]", x)
-  x[needs_prefix] <- paste0("'", x[needs_prefix])
-  x
-}
 
 #' Initialize export and persistence handlers for the guided workflow
 #'
