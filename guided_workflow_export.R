@@ -98,6 +98,10 @@ init_workflow_export <- function(input, output, session, workflow_state,
       NULL
     })
     converted_data <- convert_to_main_data_format(state$project_data, reviewed_selections = reviewed)
+    if (is.null(converted_data) || nrow(converted_data) == 0) {
+      notify_error("Could not convert workflow data — please review your selections and try again.")
+      return()
+    }
     state$converted_main_data <- converted_data
 
     log_success(paste("Workflow finalized! Data rows:", nrow(converted_data)))
@@ -135,6 +139,10 @@ init_workflow_export <- function(input, output, session, workflow_state,
       NULL
     })
     converted_data <- convert_to_main_data_format(state$project_data, reviewed_selections = reviewed)
+    if (is.null(converted_data) || nrow(converted_data) == 0) {
+      notify_error("Could not convert workflow data — please review your selections and try again.")
+      return()
+    }
     state$converted_main_data <- converted_data
 
     workflow_state(state)

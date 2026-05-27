@@ -116,21 +116,11 @@ convert_to_main_data_format <- function(project_data, reviewed_selections = NULL
     return(bowtie_data)
 
   }, error = function(e) {
-    cat("Error converting workflow data:", e$message, "\n")
-    # Return minimal valid data frame
-    data.frame(
-      Activity = "Error in conversion",
-      Pressure = "Error in conversion",
-      Preventive_Control = "Error in conversion",
-      Escalation_Factor = "System error (threatens controls)",
-      Central_Problem = "Error in conversion",
-      Protective_Mitigation = "Error in conversion",
-      Consequence = "Error in conversion",
-      Likelihood = 1L,
-      Severity = 1L,
-      Risk_Level = "Low",
-      stringsAsFactors = FALSE
-    )
+    # Do NOT synthesize fake "success" data on failure — that produced a 1-row frame
+    # of "Error in conversion" strings that passed downstream nrow>0 checks and was
+    # rendered/exported as if real. Return NULL so callers treat it as a hard failure.
+    log_error(paste("Error converting workflow data:", e$message))
+    NULL
   })
 }
 

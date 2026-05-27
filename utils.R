@@ -1453,6 +1453,8 @@ add_default_columns <- function(data, scenario_type = "") {
     data$Escalation_Factor <- rep_len(scenario_escalations, n_rows)
   }
   
+  # Normalize legacy 'Problem' -> 'Central_Problem' before defaulting (validate_data_columns_detailed accepts either)
+  if (!"Central_Problem" %in% names(data) && "Problem" %in% names(data)) data$Central_Problem <- as.character(data$Problem)
   if (!"Central_Problem" %in% names(data)) data$Central_Problem <- "Environmental Risk"
   
   # Handle Protective_Mitigation - use Protective_Control if available, otherwise create scenario-specific
@@ -1579,6 +1581,12 @@ ESCALATION_COLOR <- if(exists("APP_CONFIG")) APP_CONFIG$THEME$WARNING_COLOR else
 CENTRAL_PROBLEM_COLOR <- "#C0392B"   # Dark red for central problem
 PROTECTIVE_COLOR <- if(exists("APP_CONFIG")) APP_CONFIG$THEME$INFO_COLOR else "#3498DB"        # Blue for protective mitigation
 CONSEQUENCE_COLOR <- "#E67E22"       # Dark orange for consequences
+
+# Categorize an L*S risk product (1-25) into Low/Medium/High.
+# Single source of truth for the product cutoffs (also used by get_risk_color below).
+classify_risk_product <- function(score) {
+  ifelse(score <= 6, "Low", ifelse(score <= 15, "Medium", "High"))
+}
 
 # Optimized risk color function - accepts numeric scores or categorical levels
 get_risk_color <- function(risk_level, show_risk_levels = TRUE) {
