@@ -245,6 +245,9 @@ data_management_module_server <- function(input, output, session, lang = reactiv
     content = function(file) {
       data <- getCurrentData()
       req(data)
+      # Sanitize user-supplied text against spreadsheet formula injection
+      text_cols <- names(data)[sapply(data, is.character)]
+      for (col in text_cols) data[[col]] <- sanitize_excel_text(data[[col]])
       openxlsx::write.xlsx(data, file, rowNames = FALSE)
     }
   )

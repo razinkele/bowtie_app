@@ -116,7 +116,7 @@ server <- function(input, output, session) {
   init_link_risk_module(input, output, session, getCurrentData,
                         currentData, editedData, dataVersion, lang)
 
-  feedback_module_server(input, output, session)
+  feedback_module_server(input, output, session, current_user)
 
   # =============================================================================
   # SESSION CLEANUP HANDLER (v5.4.1 - Enhanced Multi-User Isolation)
@@ -619,6 +619,9 @@ server <- function(input, output, session) {
         colnames(export_df) <- c("Term", "Category", "Status", "Added By",
                                  "Date Added", "Project", "Reviewed By",
                                  "Review Date", "Notes")
+        # Sanitize user-supplied text against spreadsheet formula injection
+        text_cols <- names(export_df)[sapply(export_df, is.character)]
+        for (col in text_cols) export_df[[col]] <- sanitize_excel_text(export_df[[col]])
         openxlsx::write.xlsx(export_df, file)
       } else {
         # Create empty file with headers

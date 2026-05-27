@@ -6,7 +6,10 @@
 # Feedback saved as JSON files in data/feedback/
 # =============================================================================
 
-feedback_module_server <- function(input, output, session) {
+feedback_module_server <- function(input, output, session, current_user = NULL) {
+
+  # Admin-only gate for feedback viewing/export (contains user PII: emails, messages)
+  is_feedback_admin <- function() !is.null(current_user) && identical(current_user$role, "admin")
 
   feedback_dir <- "data/feedback"
   if (!dir.exists(feedback_dir)) {
@@ -165,6 +168,7 @@ feedback_module_server <- function(input, output, session) {
 
   # Summary stats
   output$feedback_summary_stats <- renderUI({
+    req(is_feedback_admin())  # admin-only
     df <- feedback_data()
     if (nrow(df) == 0) return(tags$span(class = "text-muted", "No feedback yet"))
     n_bugs <- sum(df$Type == "bug")
@@ -184,6 +188,7 @@ feedback_module_server <- function(input, output, session) {
 
   # Filtered feedback table
   output$feedback_admin_table <- DT::renderDT({
+    req(is_feedback_admin())  # admin-only: table exposes every user's email/subject/description
     df <- feedback_data()
     if (nrow(df) == 0) return(NULL)
 
@@ -223,6 +228,10 @@ feedback_module_server <- function(input, output, session) {
       paste0("feedback_export_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv")
     },
     content = function(file) {
+      if (!is_feedback_admin()) {  # admin-only export (PII)
+        writeLines("Unauthorized", file)
+        return()
+      }
       df <- load_all_feedback()
       if (nrow(df) == 0) {
         writeLines("No feedback to export", file)

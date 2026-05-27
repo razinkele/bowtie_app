@@ -1658,6 +1658,16 @@ create_bowtie_nodes_fixed <- function(hazard_data, selected_problem, node_size, 
     return(paste(lines, collapse = "\n"))
   }
   
+  # SECURITY (stored XSS): node labels render with font multi="html" and tooltips are
+  # HTML, so escape ALL user-supplied text once, here. Escaping the columns (not just the
+  # display strings) keeps filter keys consistent — subsequent `== name` comparisons still
+  # match because both sides are escaped. hazard_data is copy-on-write, so this is local.
+  .xss_cols <- intersect(c("Activity", "Pressure", "Consequence", "Preventive_Control",
+                           "Escalation_Factor", "Protective_Mitigation", "Risk_Level",
+                           "Central_Problem"), names(hazard_data))
+  for (.col in .xss_cols) hazard_data[[.col]] <- htmltools::htmlEscape(as.character(hazard_data[[.col]]))
+  selected_problem <- htmltools::htmlEscape(as.character(selected_problem))
+
   # Pre-calculate unique values for each element
   activities <- unique(hazard_data$Activity[!is.na(hazard_data$Activity) & hazard_data$Activity != ""])
   pressures <- unique(hazard_data$Pressure[!is.na(hazard_data$Pressure) & hazard_data$Pressure != ""])
