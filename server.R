@@ -1242,11 +1242,15 @@ server <- function(input, output, session) {
   
   # Render file input with translated text
   output$file_input_ui <- renderUI({
+    # isolate() the language read: re-rendering a fileInput silently clears the user's
+    # selected file, so this must NOT re-render on a language switch. Label reflects the
+    # language at first render (when the upload tab is shown).
+    current_lang <- isolate(lang())
     fileInput("file",
-              label = t("data_upload_option1_label", lang()),
+              label = t("data_upload_option1_label", current_lang),
               accept = c(".xlsx", ".xls"),
-              buttonLabel = t("data_upload_button_label", lang()),
-              placeholder = t("data_upload_placeholder", lang()))
+              buttonLabel = t("data_upload_button_label", current_lang),
+              placeholder = t("data_upload_placeholder", current_lang))
   })
 
   # Render Settings Language Section
