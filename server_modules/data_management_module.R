@@ -123,7 +123,7 @@ data_management_module_server <- function(input, output, session, lang = reactiv
 
     tryCatch({
       data <- read_excel(input$file$datapath, sheet = input$sheet)
-      validation <- validate_data_columns(data)
+      validation <- validate_data_columns_detailed(data)
 
       if (!validation$valid) {
         notify_error(paste("Missing required columns:",
