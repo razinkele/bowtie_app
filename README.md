@@ -2,8 +2,6 @@
 
 A comprehensive R Shiny web application for environmental risk assessment using bow-tie diagrams enhanced with Bayesian network analysis and AI-powered vocabulary linking.
 
-> **Archive notice:** The original R Shiny application (`app.R`) has been archived and moved to `archive/archived_app_R_20260101.R`. A new Python Shiny app is available at `shiny_copernicus_app.py` — see `README_shiny_copernicus.md` for usage and authentication instructions.
-
 ![Version](https://img.shields.io/badge/version-5.7.0-blue.svg)
 ![R](https://img.shields.io/badge/R-%3E%3D4.0.0-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
@@ -48,7 +46,7 @@ A comprehensive R Shiny web application for environmental risk assessment using 
 
 ### Testing Infrastructure Overhaul
 - **~325 new test assertions** added across 4 new test files
-- **13 server modules** now have smoke tests (100% module coverage)
+- **14 server modules** now have smoke tests (100% module coverage)
 - **Fixed comprehensive_test_runner.R** variable shadowing bug
 - **Enhanced helper-setup.R** with mock session helpers for server module testing
 - **GitHub Actions CI/CD** workflow for automated testing on push/PR
@@ -92,7 +90,7 @@ A comprehensive R Shiny web application for environmental risk assessment using 
 - **Professional Format**: Optimized for distribution and user reference
 
 ### 🎨 UI/UX Enhancements
-- **Vocabulary Statistics Card**: Real-time display of 53 activities, 36 pressures, 74 controls, 26 consequences
+- **Vocabulary Statistics Card**: Real-time display of 53 activities, 36 pressures, 102 controls, 26 consequences
 - **Vertically Aligned Selectors**: Improved environmental scenario selector layout in Data Input
 - **Enhanced Information Density**: Optimized 3-column layout for better user experience
 - **Better Visual Hierarchy**: Separated labels and improved visual flow
@@ -439,7 +437,7 @@ The application includes **12 comprehensive environmental scenarios** for risk a
 - **Option 2**: Generate focused bow-tie from scenarios (~20-30 rows, streamlined analysis)
 - **Option 2b**: Generate comprehensive bow-tie with multiple controls (~40-90 rows, detailed analysis)
 
-All scenarios utilize the application's comprehensive vocabulary database of 189 elements (53 activities, 36 pressures, 74 controls, 26 consequences).
+All scenarios utilize the application's comprehensive vocabulary database of 217 elements (53 activities, 36 pressures, 102 controls, 26 consequences).
 
 ## Data File Formats
 
@@ -534,7 +532,7 @@ The application follows a **modular architecture** with separate files for diffe
 
 #### `global.R` - Global Configuration
 - **Package Management**: Automatic installation and loading of dependencies
-- **Vocabulary Initialization**: Loads environmental vocabulary data (189 elements)
+- **Vocabulary Initialization**: Loads environmental vocabulary data (217 elements)
 - **Utility Loading**: Sources all utility and workflow modules
 - **BiocManager Support**: Enhanced package loading for Bayesian network packages
 
@@ -552,11 +550,11 @@ The application follows a **modular architecture** with separate files for diffe
 - **Session Management**: Multi-user support with session isolation
 - **Export Functionality**: Excel, CSV, RDS data export capabilities
 
-#### `utils.r` - Utility Functions
-- **Data Generation**: `generateEnvironmentalDataFixed()` - Creates sample environmental data
-- **Validation**: `validateDataColumns()` - Ensures data integrity
-- **Risk Calculations**: `calculateRiskLevel()` - Computes risk scores
-- **Visualization**: `createBowtieNodesFixed()`, `createBowtieEdgesFixed()` - Network components
+#### `utils.R` - Utility Functions
+- **Data Generation**: `generate_environmental_data_fixed()` - Creates sample environmental data
+- **Validation**: `validate_data_columns_detailed(data)` returns `list(valid, missing)`; `validate_data_columns(data)` returns only the scalar `valid` (used by tests)
+- **Risk Calculations**: `calculate_risk_level(L, S)` returns numeric L×S; `classify_risk_product(score)` categorizes 1–25 → "Low"/"Medium"/"High"
+- **Visualization**: `create_bowtie_nodes_fixed()`, `create_bowtie_edges_fixed()` - Network components (escapes user text for HTML tooltips/labels)
 - **Data Processing**: Various formatting and manipulation utilities
 
 #### `vocabulary.r` - Vocabulary Management
@@ -953,18 +951,21 @@ make app
 ### Core Functions
 
 #### Data Generation
-- `generateEnvironmentalDataFixed()` - Create sample environmental data
-- `validateDataColumns(data)` - Validate data structure
-- `addDefaultColumns(data)` - Add required columns
+- `generate_environmental_data_fixed()` - Create sample environmental data
+- `validate_data_columns_detailed(data)` - Validate data structure; returns `list(valid, missing)` (use this when you need `$missing`)
+- `validate_data_columns(data)` - Scalar-logical wrapper (used by tests)
+- `add_default_columns(data)` - Add required columns and normalize legacy `Problem` → `Central_Problem`
 
 #### Risk Calculations
-- `calculateRiskLevel(likelihood, severity)` - Compute risk scores
-- `getRiskColor(risk_level)` - Get risk-appropriate colors
-- `validateNumericInput(value, min_val, max_val)` - Input validation
+- `calculate_risk_level(likelihood, severity)` - Returns the numeric L×S product
+- `classify_risk_product(score)` - Categorize a 1–25 product to "Low"/"Medium"/"High" (single source of truth for cutoffs)
+- `get_risk_color(risk_level)` - Numeric/3-level color (utils.R)
+- `get_risk_color_band(risk_level)` - 5-level band color: critical/high/medium/low/negligible (constants.R, distinct function — don't confuse with `get_risk_color`)
+- `validate_numeric_input(value, min_val, max_val)` - Input validation
 
 #### Visualization
-- `createBowtieNodesFixed(data, problem, size, show_risk, show_barriers)` - Create network nodes
-- `createBowtieEdgesFixed(data, show_barriers)` - Create network edges
+- `create_bowtie_nodes_fixed(data, problem, size, show_risk, show_barriers)` - Create network nodes (escapes user-supplied text)
+- `create_bowtie_edges_fixed(data, show_barriers)` - Create network edges
 
 #### Vocabulary Management
 - `load_vocabulary(causes_file, consequences_file, controls_file)` - Load vocabulary data
@@ -1041,7 +1042,7 @@ print(summary(generated_data))
 
 ```r
 # Load sample data
-data <- generateEnvironmentalDataFixed()
+data <- generate_environmental_data_fixed()
 
 # Create Bayesian network for water pollution
 bn_structure <- create_bayesian_structure(data, "Water Pollution")

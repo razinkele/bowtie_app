@@ -181,21 +181,16 @@ The application now includes **16 comprehensive environmental scenario templates
 5. 🐟 **Overfishing and commercial stock depletion** - Marine resource depletion and ecosystem impacts
 6. 🐠 **Marine biodiversity loss and ecosystem degradation** - Species decline, habitat destruction, and ecosystem imbalance
 
-**Macaronesian Islands Scenarios (3):** *(NEW Dec 2025)*
-7. ⛰️ **Macaronesia: Volcanic activity impacts on marine ecosystems** - Volcanic eruptions, lava flows, and hydrothermal vents (Azores, Madeira, Canary Islands, Cape Verde)
-8. 🦅 **Macaronesia: Endemic marine species conservation threats** - Monk seals, sea turtles, cetaceans, and endemic species protection
-9. 🌊 **Macaronesia: Deep-sea ecosystems and mining pressures** - Seamounts, hydrothermal vents, cold-water corals, and mining threats
-
 **Martinique-Specific Scenarios (7):**
-10. ⛰️ **Martinique: Coastal erosion and beach degradation** - Sea level rise and storm surge impacts
-11. 🌿 **Martinique: Sargassum seaweed influx impacts** - Massive seaweed arrivals and ecosystem disruption
-12. 🌊 **Martinique: Coral reef degradation and bleaching** - Caribbean reef ecosystem threats
-13. 💧 **Martinique: Watershed pollution from agriculture** - Chlordecone legacy and nutrient runoff
-14. 🌳 **Martinique: Mangrove forest degradation** - Coastal development and climate impacts
-15. 🌪️ **Martinique: Hurricane and tropical storm impacts** - Extreme weather and ecosystem disruption
-16. 🚢 **Martinique: Marine tourism environmental pressures** - Cruise ships and recreation impacts
+7. ⛰️ **Martinique: Coastal erosion and beach degradation** - Sea level rise and storm surge impacts
+8. 🌿 **Martinique: Sargassum seaweed influx impacts** - Massive seaweed arrivals and ecosystem disruption
+9. 🌊 **Martinique: Coral reef degradation and bleaching** - Caribbean reef ecosystem threats
+10. 💧 **Martinique: Watershed pollution from agriculture** - Chlordecone legacy and nutrient runoff
+11. 🌳 **Martinique: Mangrove forest degradation** - Coastal development and climate impacts
+12. 🌪️ **Martinique: Hurricane and tropical storm impacts** - Extreme weather and ecosystem disruption
+13. 🚢 **Martinique: Marine tourism environmental pressures** - Cruise ships and recreation impacts
 
-**✅ Latest Update (December 2025):** 16 environmental scenarios now available with 3 new Macaronesian island scenarios covering volcanic impacts, endemic species conservation, and deep-sea ecosystems. Scenarios are organized by region: General (6) → Macaronesian (3) → Martinique (7).
+**Scenario count:** 13 listed here (6 General + 7 Martinique). The active `environmental_scenarios.R` also defines `offshore_wind_biodiversity` (Nature-Inclusive Design), for **14 scenarios in production**. Earlier docs claimed "Macaronesian" scenarios — those were never shipped and have been removed from this list.
 
 ### UI/UX Enhancements (September 2025)
 
@@ -214,7 +209,7 @@ The application now includes **16 comprehensive environmental scenario templates
 
 #### **Data Generation Enhancements:**
 - ✅ **Comprehensive vocabulary coverage** - Generated 357+ scenarios from complete vocabulary
-- ✅ **Enhanced scenario coverage** - 53/53 activities, 35/36 pressures, 74/74 controls, 26/26 consequences
+- ✅ **Enhanced scenario coverage** - 53/53 activities, 36/36 pressures, 102/102 controls, 26/26 consequences
 - ✅ **Realistic environmental modeling** - Multi-dimensional risk analysis across all vocabulary elements
 
 ## Critical Usability Fixes (Version 5.3.3 - December 2025)
@@ -287,7 +282,7 @@ The application received comprehensive fixes to resolve critical usability and s
 - **Result**: Application now starts successfully on all platforms
 
 #### **Template Selection System**
-- **Fixed**: All 16 environmental scenario templates now work correctly (updated Dec 2025 with Macaronesian island scenarios)
+- **Fixed**: All 14 environmental scenario templates now work correctly
 - **Resolution**: Added comprehensive error handling and debugging
 - **File**: `guided_workflow.R` lines 2537-2617
 - **Result**: Templates populate Steps 1-2 automatically for all scenarios
@@ -446,10 +441,12 @@ Follow these naming standards for consistency:
 | Local variables | `snake_case` | `file_path`, `cache_key` |
 | Function parameters | `snake_case` | `include_blank`, `max_size` |
 
-**Legacy camelCase functions** (maintained for backward compatibility):
-- `generateEnvironmentalDataFixed()` - use but don't create new ones like this
-- `validateDataColumns()`, `calculateRiskLevel()`, `getRiskColor()`
-- `createBowtieNodesFixed()`, `createBowtieEdgesFixed()`
+**Current function names (snake_case)** — the previous camelCase names listed in older docs were renamed and **no longer exist** (calling them raises "could not find function"):
+- `generate_environmental_data_fixed()` (was `generateEnvironmentalDataFixed`)
+- `validate_data_columns_detailed(data)` returns `list(valid, missing)` — use this when you need `$missing`. `validate_data_columns(data)` (no `_detailed`) returns only the scalar `valid`, used by tests; **calling `$valid` on it crashes** (this was a real bug in the upload handler — `$ operator is invalid for atomic vectors` — silently swallowed by tryCatch).
+- `calculate_risk_level(L, S)` returns the numeric L×S product. `classify_risk_product(score)` categorizes a 1–25 product to "Low"/"Medium"/"High" — single source of truth for the 6/15 cutoffs.
+- `get_risk_color(risk_level)` (utils.R, 3-level: takes numeric score OR "Low"/"Medium"/"High") vs `get_risk_color_band(risk_level)` (constants.R, 5-level: "critical"/"high"/"medium"/"low"/"negligible") — **two distinct functions**, do not confuse.
+- `create_bowtie_nodes_fixed()`, `create_bowtie_edges_fixed()` (were the camelCase `…Fixed` variants). Node labels use `font multi="html"` and tooltips are HTML — user-supplied text is escaped at column ingress inside the function.
 
 **When adding new functions**: Always use `snake_case`. Example:
 ```r
