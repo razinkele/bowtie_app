@@ -463,7 +463,7 @@ The primary data format is Excel (.xlsx) with the following structure:
 | Column | Type | Description |
 |--------|------|-------------|
 | `Risk_Level` | Integer | Calculated risk (Likelihood × Severity) |
-| `Risk_Rating` | Text | Risk category (Low/Medium/High/Very High) |
+| `Risk_Rating` | Text | Risk category (Low/Medium/High — 3 levels in code) |
 | `Entry_ID` | Text | Unique identifier for each row |
 | `Notes` | Text | Additional comments or details |
 
@@ -528,7 +528,7 @@ The application follows a **modular architecture** with separate files for diffe
 - **Lightweight Entry Point**: Main application launcher
 - **Module Loading**: Sources global.R, ui.R, and server.R
 - **Startup Configuration**: Application initialization and messages
-- **Shiny Entry Point**: `shinyApp(ui = ui, server = server)` (line 27)
+- **Shiny Entry Point**: `shinyApp(ui = ui, server = server)` (near the end of `app.R`, inside `if (interactive())`)
 
 #### `global.R` - Global Configuration
 - **Package Management**: Automatic installation and loading of dependencies
@@ -557,7 +557,7 @@ The application follows a **modular architecture** with separate files for diffe
 - **Visualization**: `create_bowtie_nodes_fixed()`, `create_bowtie_edges_fixed()` - Network components (escapes user text for HTML tooltips/labels)
 - **Data Processing**: Various formatting and manipulation utilities
 
-#### `vocabulary.r` - Vocabulary Management
+#### `vocabulary.R` - Vocabulary Management
 - **Data Loading**: `load_vocabulary()` - Reads hierarchical vocabulary from Excel
 - **Hierarchy Processing**: `create_hierarchy_list()` - Builds tree structures
 - **Search Functions**: `search_vocabulary()` - Find vocabulary items
@@ -600,7 +600,7 @@ The application follows a **modular architecture** with separate files for diffe
 ```
 Excel Files → Vocabulary System → AI Linking → Bow-tie Generation → Bayesian Analysis → Visualization
      ↓              ↓               ↓              ↓                    ↓              ↓
-  CAUSES.xlsx   vocabulary.r   ai-linker.r   generator.r      bayesian.r      app.r
+  CAUSES.xlsx   vocabulary.R   ai-linker.R   generator.R      bayesian.r      app.R
 CONSEQUENCES.xlsx
  CONTROLS.xlsx
 ```
@@ -986,7 +986,7 @@ make app
 - `Threat_Likelihood`: 1-5 scale (1=Rare, 5=Almost Certain)
 - `Consequence_Severity`: 1-5 scale (1=Insignificant, 5=Catastrophic)
 - `Risk_Level`: Calculated as Likelihood × Severity (1-25)
-- `Risk_Rating`: Categorical (Low ≤4, Medium 5-9, High 10-16, Very High >16)
+- `Risk_Rating`: Categorical 3-level (Low ≤6, Medium 7–15, High >15) — based on the L×S product (1–25). See `classify_risk_product()` for the single source of truth for these cutoffs.
 
 #### Visualization
 - `node_size`: Network node size (default: 50)

@@ -50,7 +50,7 @@ The application follows a modular Shiny architecture with separate files for dif
 ### `app.R` (Standard Application Launcher)
 - Standard Shiny application launcher (local development)
 - Sources global.R, ui.R, and server.R files
-- Entry point: `shinyApp(ui = ui, server = server)` at line 27
+- Entry point: `shinyApp(ui = ui, server = server)` near the end of `app.R` (line ~69, inside `if (interactive())`).
 - Suitable for RStudio "Run App" button and local development
 
 ### `start_app.R` (Network-Ready Launcher)
@@ -226,7 +226,7 @@ The application received three critical usability improvements based on extensiv
 - Applied to 5 different selection widgets throughout the guided workflow
 
 **Files Modified**:
-- `guided_workflow.R` (lines 759-771, 808-821, 877-890, 953-966, 1029-1042)
+- `guided_workflow.R` — vocabulary-selector observers in the step UIs (filtering applied at the `updateSelectizeInput` call sites; specific line numbers vary as the file is refactored).
 
 **Impact**: Users can now only select actual items, eliminating confusion
 
@@ -261,7 +261,7 @@ The application received three critical usability improvements based on extensiv
 - All data fields initialized to prevent accidental loss
 
 **Files Modified**:
-- `guided_workflow.R` (lines 3558-3641)
+- `guided_workflow.R` and `guided_workflow_validation.R` (the `save_step_data()` function and surrounding state-validation; line numbers omitted — workflow logic is now split across 8 `guided_workflow_*.R` files).
 
 **Impact**: Data now reliably persists across all navigation scenarios
 
@@ -284,7 +284,7 @@ The application received comprehensive fixes to resolve critical usability and s
 #### **Template Selection System**
 - **Fixed**: All 14 environmental scenario templates now work correctly
 - **Resolution**: Added comprehensive error handling and debugging
-- **File**: `guided_workflow.R` lines 2537-2617
+- **File**: `guided_workflow.R` — template-selection observer (`observeEvent(input$problem_template)`)
 - **Result**: Templates populate Steps 1-2 automatically for all scenarios
 
 #### **Server Disconnection Issues**
@@ -296,7 +296,7 @@ The application received comprehensive fixes to resolve critical usability and s
 #### **Validation & Error Handling**
 - **Fixed**: Missing required fields no longer cause crashes
 - **Resolution**: NULL-safe input access, graceful error recovery
-- **File**: `guided_workflow.R` lines 3173-3239
+- **File**: `guided_workflow.R` and `guided_workflow_validation.R` — `validate_current_step()` and surrounding step-navigation observers
 - **Result**: Clear validation messages instead of server crashes
 
 ### Export & Completion Fixes
@@ -304,19 +304,19 @@ The application received comprehensive fixes to resolve critical usability and s
 #### **Complete Workflow Button**
 - **Added**: Prominent "Complete Workflow" button in Step 8
 - **Location**: Top of export options section (large green button)
-- **File**: `guided_workflow.R` lines 1187-1215
+- **File**: `guided_workflow.R` — Step 8 "Complete Workflow" button + handler
 - **Result**: Users can now clearly finalize their workflow
 
 #### **Auto-Complete on Export**
 - **Improved**: Export functions now auto-complete workflow if needed
 - **Affected**: Export to Excel, Generate PDF, Load to Main
-- **Files**: `guided_workflow.R` lines 2710-2959
+- **Files**: `guided_workflow.R` and `guided_workflow_export.R` — Step 8 export observers (Excel / PDF / Load to Main)
 - **Result**: Seamless export experience without confusing errors
 
 #### **Load Progress Functionality**
 - **Fixed**: Loading saved workflow files no longer causes errors
 - **Resolution**: Removed undefined variable, added multi-format support
-- **File**: `guided_workflow.R` lines 3018-3135
+- **File**: `guided_workflow.R` and `guided_workflow_autosave.R` — workflow-state load/restore logic
 - **Result**: Backward-compatible file loading with automatic data migration
 
 ### Documentation Added
@@ -379,7 +379,7 @@ source("tests/testthat/test-bayesian-network.R")
 - **Database Integration Testing**: **NEW** Tests for future database connectivity features
 
 ### Enhanced Test Coverage (Version 5.1)
-- **Unit Tests**: 95%+ coverage of all functions in core R files
+- **Unit Tests**: extensive testthat coverage of core R files (precise % tracked via codecov; previous "95%+" claim was unverified)
 - **Integration Tests**: Complete workflow testing with realistic user scenarios
 - **Performance Tests**: Automated benchmarking for datasets up to 10,000+ entries
 - **UI/UX Tests**: Theme compatibility and responsive design validation
@@ -476,7 +476,7 @@ Rscript utils/code_quality_check.R         # Code quality validation
 
 ### Framework Versions (Current)
 - **R Version**: 4.4.3+ (recommended)
-- **File Extension Standard**: All R files use `.R` extension (Linux compatible)
+- **File Extension Standard**: All R files use the `.R` extension **except `bowtie_bayesian_network.r`** (lowercase, kept for historical reasons). On case-sensitive filesystems (e.g. Linux), `source("bowtie_bayesian_network.R")` would fail — reference the actual lowercase filename or rename the file before deployment.
 - **Shiny**: 1.8.0+ with Bootstrap 5 support
 - **visNetwork**: 2.1.0+ for interactive diagrams
 - **DT**: 0.24+ for enhanced data tables
