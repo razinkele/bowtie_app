@@ -1360,8 +1360,7 @@ generate_environmental_data_fixed <- function() {
   
   # Calculate Risk_Level based on overall pathway risk
   risk_scores <- sample_data$Overall_Likelihood * sample_data$Overall_Severity
-  sample_data$Risk_Level <- ifelse(risk_scores <= 6, "Low",
-                                  ifelse(risk_scores <= 15, "Medium", "High"))
+  sample_data$Risk_Level <- classify_risk_product(risk_scores)
   
   # Keep legacy columns for backward compatibility
   sample_data$Likelihood <- sample_data$Overall_Likelihood
@@ -1540,8 +1539,7 @@ add_default_columns <- function(data, scenario_type = "") {
   
   if (!"Risk_Level" %in% names(data)) {
     risk_scores <- data$Overall_Likelihood * data$Overall_Severity
-    data$Risk_Level <- ifelse(risk_scores <= 6, "Low",
-                             ifelse(risk_scores <= 15, "Medium", "High"))
+    data$Risk_Level <- classify_risk_product(risk_scores)
   }
 
   # Compatibility columns expected by older callers/tests
@@ -1592,7 +1590,7 @@ classify_risk_product <- function(score) {
 get_risk_color <- function(risk_level, show_risk_levels = TRUE) {
   if (!show_risk_levels) return("#CCCCCC")
   if (is.numeric(risk_level)) {
-    catg <- ifelse(risk_level <= 6, "Low", ifelse(risk_level <= 15, "Medium", "High"))
+    catg <- classify_risk_product(risk_level)
     return(RISK_COLORS[catg])
   }
   RISK_COLORS[as.character(risk_level)]

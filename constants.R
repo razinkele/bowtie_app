@@ -427,10 +427,12 @@ get_node_color <- function(node_type) {
   color
 }
 
-#' Get risk color by level
+#' Get risk color by 5-level band label (critical/high/medium/low/negligible).
+#' NOTE: renamed from get_risk_color to avoid silently colliding with the numeric/3-level
+#' get_risk_color() in utils.R, which is sourced later and shadowed this definition.
 #' @param risk_level Risk level ("critical", "high", "medium", "low", "negligible")
 #' @return Color hex code
-get_risk_color <- function(risk_level) {
+get_risk_color_band <- function(risk_level) {
   risk_level <- tolower(risk_level)
   colors <- list(
     "critical" = COLOR_RISK_CRITICAL,

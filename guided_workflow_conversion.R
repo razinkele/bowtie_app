@@ -90,10 +90,7 @@ convert_to_main_data_format <- function(project_data, reviewed_selections = NULL
     )
 
     # Calculate risk level
-    bowtie_data$Risk_Level <- ifelse(
-      bowtie_data$Likelihood * bowtie_data$Severity <= 6, "Low",
-      ifelse(bowtie_data$Likelihood * bowtie_data$Severity <= 15, "Medium", "High")
-    )
+    bowtie_data$Risk_Level <- classify_risk_product(bowtie_data$Likelihood * bowtie_data$Severity)
 
     # Add metadata
     attr(bowtie_data, "project_name") <- project_name
