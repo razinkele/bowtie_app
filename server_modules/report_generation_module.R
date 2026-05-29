@@ -403,7 +403,7 @@ generate_text_report <- function(content, data) {
     "Unique Activities: ", if ("Activity" %in% names(data)) length(unique(data$Activity)) else 0, "\n",
     "Unique Consequences: ", if ("Consequence" %in% names(data)) length(unique(data$Consequence)) else 0, "\n",
     "Preventive Controls: ", if ("Preventive_Control" %in% names(data)) sum(!is.na(data$Preventive_Control)) else 0, "\n",
-    "Protective Mitigations: ", if ("Protective_Mitigation" %in% names(data)) sum(!is.na(data$Protective_Mitigation)) else if ("Protective_Control" %in% names(data)) sum(!is.na(data$Protective_Control)) else 0, "\n",
+    "Protective Mitigations: ", { pm <- get_column_safe(data, "Protective_Mitigation", "Protective_Control", default = NULL); if (is.null(pm)) 0L else sum(!is.na(pm)) }, "\n",
     "Average Likelihood: ", if ("Likelihood" %in% names(data)) round(mean(data$Likelihood, na.rm = TRUE), 2) else "N/A", "\n",
     "Average Severity: ", if ("Severity" %in% names(data)) round(mean(data$Severity, na.rm = TRUE), 2) else "N/A", "\n",
     "High-Risk Scenarios: ", if (all(c("Likelihood", "Severity") %in% names(data))) sum(data$Likelihood >= 4 & data$Severity >= 4, na.rm = TRUE) else 0, "\n\n"
@@ -574,7 +574,7 @@ generate_executive_summary <- function(section, data) {
     "<li><strong>Average Severity:</strong> ", round(avg_severity, 2), " out of 5</li>\n",
     "<li><strong>High-Risk Scenarios:</strong> ", high_risk_count, " scenarios require immediate attention</li>\n",
     "<li><strong>Control Measures:</strong> ", sum(!is.na(data$Preventive_Control)),
-    " preventive controls and ", sum(!is.na(data$Protective_Mitigation)), " protective mitigations identified</li>\n",
+    " preventive controls and ", { pm <- get_column_safe(data, "Protective_Mitigation", "Protective_Control", default = NULL); if (is.null(pm)) 0L else sum(!is.na(pm)) }, " protective mitigations identified</li>\n",
     "</ul>\n"
   )
 
@@ -671,7 +671,7 @@ generate_bayesian_section <- function(section, data) {
     "<li><strong>Pathways:</strong> ", nrow(data), " causal connections</li>\n",
     "<li><strong>Control Points:</strong> ",
     (if ("Preventive_Control" %in% names(data)) sum(!is.na(data$Preventive_Control)) else 0) +
-    (if ("Protective_Mitigation" %in% names(data)) sum(!is.na(data$Protective_Mitigation)) else if ("Protective_Control" %in% names(data)) sum(!is.na(data$Protective_Control)) else 0),
+    { pm <- get_column_safe(data, "Protective_Mitigation", "Protective_Control", default = NULL); if (is.null(pm)) 0L else sum(!is.na(pm)) },
     " intervention opportunities</li>\n",
     "</ul>\n"
   )

@@ -132,7 +132,7 @@ init_link_risk_module <- function(input, output, session, getCurrentData,
         tags$li(strong("Escalation Factor: "), scenario$Escalation_Factor),
         tags$li(strong("Central Problem: "), scenario$Central_Problem),
         tags$li(strong("Protective Control: "),
-               if("Protective_Control" %in% names(scenario)) scenario$Protective_Control else scenario$Protective_Mitigation),
+               get_column_safe(scenario, "Protective_Control", "Protective_Mitigation", default = NA)),
         tags$li(strong("Consequence: "), scenario$Consequence)
       )
     )
@@ -170,11 +170,7 @@ init_link_risk_module <- function(input, output, session, getCurrentData,
   output$protection_consequence_description <- renderUI({
     scenario <- selected_risk_scenario()
     req(scenario)
-    prot_control <- if("Protective_Control" %in% names(scenario)) {
-      scenario$Protective_Control
-    } else {
-      scenario$Protective_Mitigation
-    }
+    prot_control <- get_column_safe(scenario, "Protective_Control", "Protective_Mitigation", default = NA)
     p(paste("How effective is", prot_control,
             "at reducing", scenario$Consequence, "severity?"))
   })
@@ -392,13 +388,8 @@ init_link_risk_module <- function(input, output, session, getCurrentData,
     controls <- unique(data$Preventive_Control[!is.na(data$Preventive_Control)])
     problems <- unique(data$Central_Problem[!is.na(data$Central_Problem)])
     consequences <- unique(data$Consequence[!is.na(data$Consequence)])
-    if ("Protective_Control" %in% names(data)) {
-      protections <- unique(data$Protective_Control[!is.na(data$Protective_Control)])
-    } else if ("Protective_Mitigation" %in% names(data)) {
-      protections <- unique(data$Protective_Mitigation[!is.na(data$Protective_Mitigation)])
-    } else {
-      protections <- character(0)
-    }
+    prot_col <- get_column_safe(data, "Protective_Control", "Protective_Mitigation", default = NULL)
+    protections <- if (is.null(prot_col)) character(0) else unique(prot_col[!is.na(prot_col)])
 
     tagList(
       fluidRow(
