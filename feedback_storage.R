@@ -1,0 +1,50 @@
+# =============================================================================
+# feedback_storage.R
+# Pure-R storage/status layer for user feedback (data/feedback/*.json).
+# NO Shiny dependency. Loadable standalone via bare Rscript:
+#   - defines its own %||%
+#   - locates the app root itself (no global needed)
+#   - uses jsonlite:: namespaced (does NOT library(jsonlite))
+#   - does NOT call log_*() (not loaded standalone); returns messages instead
+# =============================================================================
+
+`%||%` <- function(a, b) if (is.null(a) || length(a) == 0) b else a
+
+VALID_FEEDBACK_STATUSES    <- c("open", "in_progress", "resolved", "wont_fix", "duplicate")
+TERMINAL_FEEDBACK_STATUSES <- c("resolved", "wont_fix", "duplicate")
+FEEDBACK_ID_PATTERN        <- "^FB-[0-9]{8}-[0-9]{6}-[0-9]{4}$"
+MAX_RESOLUTION_NOTE_CHARS  <- 4000
+
+# Resolve the app root independent of cwd:
+#  1. BOWTIE_APP_ROOT env override (deployment / tests)
+#  2. walk up from cwd looking for the repo markers global.R + app.R
+#  3. fall back to cwd
+feedback_root <- function() {
+  env <- Sys.getenv("BOWTIE_APP_ROOT", "")
+  if (nzchar(env) && dir.exists(env)) return(normalizePath(env, mustWork = FALSE))
+  cur <- normalizePath(getwd(), mustWork = FALSE)
+  for (i in 0:5) {
+    if (file.exists(file.path(cur, "global.R")) &&
+        file.exists(file.path(cur, "app.R"))) return(cur)
+    parent <- dirname(cur)
+    if (identical(parent, cur)) break
+    cur <- parent
+  }
+  normalizePath(getwd(), mustWork = FALSE)
+}
+
+feedback_dir_default <- function() file.path(feedback_root(), "data", "feedback")
+
+# Normalize a possibly-missing status. Missing/empty/NA/malformed -> "open".
+# A present-but-unknown SCALAR status string is preserved as-is so the admin can
+# see and correct it (list view shows it; update_feedback_status can change it).
+# length != 1 (NULL, character(0), or a multi-element array like {"status":["a","b"]})
+# normalizes to "open" — this guard is REQUIRED: `if (is.na(s))` on a length>1
+# vector errors with "'length = 2' in coercion to 'logical(1)'", and this call is
+# outside the fromJSON tryCatch, so an unguarded multi-element status would crash
+# the whole table/read.
+.normalize_status <- function(s) {
+  if (is.null(s) || length(s) != 1) return("open")
+  if (is.na(s) || !nzchar(s)) return("open")
+  s
+}
