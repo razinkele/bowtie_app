@@ -1043,6 +1043,10 @@ get_feedback_content <- function() {
           )
         ),
         DT::DTOutput("feedback_admin_table")
+        ,
+        # Admin status-edit panel (shown when a row is selected; admin-gated server-side)
+        uiOutput("feedback_status_editor"),
+        uiOutput("feedback_admin_status")
       )
     )
   )

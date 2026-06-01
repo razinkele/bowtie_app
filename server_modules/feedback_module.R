@@ -239,5 +239,63 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
     }
   )
 
+  # Status-edit panel: renders when an admin selects a table row.
+  output$feedback_status_editor <- renderUI({
+    if (!is_feedback_admin()) return(NULL)
+    sel <- input$feedback_admin_table_rows_selected
+    df <- displayedFeedback()
+    if (is.null(sel) || length(sel) != 1 || nrow(df) < sel) return(NULL)
+    row <- df[sel, , drop = FALSE]
+    div(class = "card mt-3 border-warning",
+      div(class = "card-header bg-warning", icon("pen"), " Update status — ",
+          tags$code(row$ID), " ", tags$strong(row$Subject)),
+      div(class = "card-body",
+        selectInput("feedback_new_status", "New status",
+          choices = c("Open" = "open", "In Progress" = "in_progress",
+                      "Resolved" = "resolved", "Won't Fix" = "wont_fix",
+                      "Duplicate" = "duplicate"),
+          selected = row$Status, width = "100%"),
+        textAreaInput("feedback_resolution_note", "Resolution note", rows = 3, width = "100%"),
+        actionButton("feedback_update_status", tagList(icon("save"), " Update status"),
+                     class = "btn-warning")
+      )
+    )
+  })
+
+  observeEvent(input$feedback_update_status, {
+    if (!is_feedback_admin()) return()  # server-side authz (render-gating is not enough)
+    sel <- input$feedback_admin_table_rows_selected
+    df <- displayedFeedback()
+    if (is.null(sel) || length(sel) != 1 || nrow(df) < sel) return()
+    id <- df[sel, "ID"]
+    seen <- df[sel, "Status"]  # the status the admin is currently looking at
+
+    # Stale-write guard (symmetric with the skill): re-read disk and compare to the
+    # status the admin was shown. If it changed underneath, abort and ask to refresh.
+    current <- read_feedback(id, feedback_dir = feedback_dir)
+    if (!is.null(current) && nzchar(seen) && !identical(current$status, seen)) {
+      output$feedback_admin_status <- renderUI(
+        div(class = "alert alert-warning mt-2",
+            icon("exclamation-triangle"),
+            sprintf(" Item changed externally (now: %s). Refresh and re-review.", current$status)))
+      return()
+    }
+
+    res <- update_feedback_status(
+      id, input$feedback_new_status,
+      note = input$feedback_resolution_note %||% "",
+      resolved_by = current_user$username %||% "admin"
+    )
+    if (isTRUE(res$success)) {
+      feedback_data(load_all_feedback())          # refresh table data
+      DT::selectRows(DT::dataTableProxy("feedback_admin_table"), NULL)  # clear selection
+      output$feedback_admin_status <- renderUI(
+        div(class = "alert alert-success mt-2", icon("check-circle"), " ", res$message))
+    } else {
+      output$feedback_admin_status <- renderUI(
+        div(class = "alert alert-danger mt-2", icon("exclamation-circle"), " ", res$message))
+    }
+  })
+
   bowtie_log("Feedback module initialized", level = "info")
 }
