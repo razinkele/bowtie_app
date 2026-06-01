@@ -99,6 +99,7 @@ source("helpers/security_helpers.R")  # Secure file handling (safe_readRDS, etc.
 log_info("Loading application modules...")
 log_debug("   Loading utility functions and data management...")
 source("utils.R")
+source("feedback_storage.R")  # pure-R feedback status/storage layer (Plan 1a)
 source("ui_components.R")  # UI component library for enhanced UX
 source("vocabulary.R")
 

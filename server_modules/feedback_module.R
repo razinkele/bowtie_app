@@ -11,7 +11,7 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
   # Admin-only gate for feedback viewing/export (contains user PII: emails, messages)
   is_feedback_admin <- function() !is.null(current_user) && identical(current_user$role, "admin")
 
-  feedback_dir <- "data/feedback"
+  feedback_dir <- feedback_dir_default()  # shared resolver (Plan 1a) so UI + CLI agree
   if (!dir.exists(feedback_dir)) {
     dir.create(feedback_dir, recursive = TRUE, showWarnings = FALSE)
   }
