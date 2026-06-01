@@ -106,7 +106,7 @@ test_that("feedback_root locates the app root (contains global.R + app.R)", {
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `Rscript -e "testthat::test_file('tests/testthat/test-feedback-status.R')"`
-Expected: FAIL — `could not find function "feedback_root"` / object `VALID_FEEDBACK_STATUSES` not found (and the `source(...)` of a non-existent `feedback_storage.R` errors).
+Expected: **ERROR (not a failed assertion)** — `cannot open file 'feedback_storage.R'`: the top-level `source()` at the top of the test file aborts before any `test_that` runs, because `feedback_storage.R` does not exist yet. This is the red step for Task 1.
 
 - [ ] **Step 3: Write minimal implementation**
 
@@ -200,12 +200,32 @@ test_that("read_feedback rejects malformed / traversal ids and missing files", {
   expect_null(read_feedback("not-an-id", feedback_dir = dir))
   expect_null(read_feedback("FB-20260324-154354-6373", feedback_dir = dir))  # not written
 })
+
+test_that("read_feedback normalizes JSON null / empty / NA status to open", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  # JSON null: write raw so the field is literally null
+  writeLines('{"id":"FB-20260324-154354-6373","status":null,"subject":"s"}',
+             file.path(dir, "FB-20260324-154354-6373.json"))
+  expect_identical(read_feedback("FB-20260324-154354-6373", feedback_dir = dir)$status, "open")
+  write_fb(dir, "FB-20260325-071802-7467", list(status = ""))
+  expect_identical(read_feedback("FB-20260325-071802-7467", feedback_dir = dir)$status, "open")
+  # direct normalizer check for NA
+  expect_identical(.normalize_status(NA_character_), "open")
+})
+
+test_that("read_feedback returns NULL for non-list JSON (array/scalar) without crashing", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  writeLines("[1,2,3]", file.path(dir, "FB-20260324-154354-6373.json"))
+  writeLines("42",      file.path(dir, "FB-20260325-071802-7467.json"))
+  expect_null(read_feedback("FB-20260324-154354-6373", feedback_dir = dir))
+  expect_null(read_feedback("FB-20260325-071802-7467", feedback_dir = dir))
+})
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `Rscript -e "testthat::test_file('tests/testthat/test-feedback-status.R')"`
-Expected: FAIL — `could not find function "read_feedback"`.
+Expected: 2 prior tests PASS (Task 1), the 2 new tests ERROR — `could not find function "read_feedback"`.
 
 - [ ] **Step 3: Write minimal implementation**
 
@@ -222,7 +242,7 @@ read_feedback <- function(id, feedback_dir = feedback_dir_default()) {
   if (!file.exists(path)) return(NULL)
   rec <- tryCatch(jsonlite::fromJSON(readLines(path, warn = FALSE)),
                   error = function(e) NULL)
-  if (is.null(rec)) return(NULL)
+  if (is.null(rec) || !is.list(rec)) return(NULL)   # guard: array/scalar JSON -> no $-on-atomic crash
   rec$status <- .normalize_status(rec$status)
   rec
 }
@@ -284,20 +304,29 @@ test_that("list_feedback filters by status and never crashes on a bad status str
   expect_true("weird-status" %in% all_rows$Status)
 })
 
-test_that("list_feedback skips unparseable files (counted in attr)", {
+test_that("list_feedback skips unparseable and non-list JSON files (counted in attr)", {
   dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
   write_fb(dir, "FB-20260324-154354-6373")
   writeLines("{ not valid json", file.path(dir, "FB-20269999-999999-9999.json"))
+  writeLines("[1,2,3]",          file.path(dir, "FB-20269998-999999-9998.json"))  # valid JSON, non-list
   df <- list_feedback(feedback_dir = dir)
   expect_equal(nrow(df), 1)
-  expect_equal(attr(df, "skipped_files"), 1L)
+  expect_equal(attr(df, "skipped_files"), 2L)
+})
+
+test_that("list_feedback orders rows by Timestamp, newest first", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373", list(timestamp = "2026-03-24 15:43:54"))
+  write_fb(dir, "FB-20260325-071802-7467", list(timestamp = "2026-03-25 07:18:02"))
+  df <- list_feedback(feedback_dir = dir)
+  expect_identical(df$ID[1], "FB-20260325-071802-7467")  # newer first
 })
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `Rscript -e "testthat::test_file('tests/testthat/test-feedback-status.R')"`
-Expected: FAIL — `could not find function "list_feedback"`.
+Expected: prior tests PASS (Tasks 1–2), the new `list_feedback`/ordering/non-list tests ERROR — `could not find function "list_feedback"`.
 
 - [ ] **Step 3: Write minimal implementation**
 
@@ -327,7 +356,7 @@ list_feedback <- function(status = NULL, feedback_dir = feedback_dir_default()) 
   rows <- lapply(files, function(f) {
     rec <- tryCatch(jsonlite::fromJSON(readLines(f, warn = FALSE)),
                     error = function(e) NULL)
-    if (is.null(rec)) { skipped <<- skipped + 1L; return(NULL) }
+    if (is.null(rec) || !is.list(rec)) { skipped <<- skipped + 1L; return(NULL) }
     data.frame(
       ID = rec$id %||% "",
       Timestamp = rec$timestamp %||% "",
@@ -444,10 +473,42 @@ test_that("resolution_log accumulates one line per transition (incl same-status)
   }
   update_feedback_status("FB-20260324-154354-6373", "in_progress", feedback_dir = dir)
   expect_equal(count_lines(), 1)
+  ua1 <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)$updated_at
+  Sys.sleep(1.05)  # ensure a distinct second-resolution timestamp
   update_feedback_status("FB-20260324-154354-6373", "in_progress", feedback_dir = dir) # same status
   expect_equal(count_lines(), 2)
+  ua2 <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)$updated_at
+  expect_false(identical(ua1, ua2))  # same-status still bumps updated_at
   update_feedback_status("FB-20260324-154354-6373", "resolved", feedback_dir = dir)
   expect_equal(count_lines(), 3)
+})
+
+test_that("a multi-line note stays one line in resolution_log (count not inflated)", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373")
+  update_feedback_status("FB-20260324-154354-6373", "resolved",
+                         note = "line one\nline two\nline three", feedback_dir = dir)
+  rec <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)
+  expect_equal(length(strsplit(rec$resolution_log, "\n", fixed = TRUE)[[1]]), 1)  # one transition
+  expect_identical(rec$resolution_note, "line one\nline two\nline three")        # full note preserved
+})
+
+test_that("an unknown on-disk status can still be corrected by update_feedback_status", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373", list(status = "weird-status"))
+  res <- update_feedback_status("FB-20260324-154354-6373", "open", feedback_dir = dir)
+  expect_true(res$success)
+  expect_identical(read_feedback("FB-20260324-154354-6373", feedback_dir = dir)$status, "open")
+})
+
+test_that("on-disk JSON stores scalars (not 1-element arrays) — format pin", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373")
+  update_feedback_status("FB-20260324-154354-6373", "resolved", note = "n", feedback_dir = dir)
+  raw <- paste(readLines(file.path(dir, "FB-20260324-154354-6373.json")), collapse = "\n")
+  expect_match(raw, '"status": ?"resolved"')   # scalar, NOT "status":["resolved"]
+  parsed <- jsonlite::fromJSON(raw, simplifyVector = FALSE)
+  expect_length(parsed$status, 1)
 })
 
 test_that("atomic write leaves valid JSON and no .tmp orphan; unicode note survives", {
@@ -464,7 +525,7 @@ test_that("atomic write leaves valid JSON and no .tmp orphan; unicode note survi
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `Rscript -e "testthat::test_file('tests/testthat/test-feedback-status.R')"`
-Expected: FAIL — `could not find function "update_feedback_status"`.
+Expected: prior tests PASS (Tasks 1–3), the new `update_feedback_status` tests ERROR — `could not find function "update_feedback_status"`.
 
 - [ ] **Step 3: Write minimal implementation**
 
@@ -529,9 +590,14 @@ update_feedback_status <- function(id, new_status, note = "", resolved_by = "",
     rec$resolved_version <- ""
   }
 
+  # Collapse the note to ONE physical line for the log (a note may contain
+  # newlines — esp. via the CLI note-file — which would corrupt the line-
+  # delimited resolution_log and inflate any line count). The full multi-line
+  # note is preserved in rec$resolution_note above.
+  note_one_line <- gsub("[\r\n]+", " ", note)
   line <- sprintf("%s %s: %s->%s (%s)", ts,
                   if (nzchar(resolved_by)) resolved_by else "?",
-                  old_status, new_status, note)
+                  old_status, new_status, note_one_line)
   prev <- rec$resolution_log %||% ""
   rec$resolution_log <- if (nzchar(prev)) paste(prev, line, sep = "\n") else line
 
@@ -596,12 +662,17 @@ test_that("feedback_status_cli.R updates status from argv + note file", {
   writeLines(c("multi-line", "note with # hash and $dollar"), note_file)
 
   # base R system2() has no `wd` arg — run the child with cwd = tmp_root via setwd.
-  old_wd <- setwd(tmp_root); on.exit(setwd(old_wd), add = TRUE)
+  # Restore cwd BEFORE the unlink(tmp_root) on.exit fires (after=FALSE prepends),
+  # else Windows can't delete the dir that is still the cwd.
+  old_wd <- setwd(tmp_root); on.exit(setwd(old_wd), add = TRUE, after = FALSE)
+  # system2(env=) is a no-op on Windows (passes "VAR=val" as a literal arg) — set
+  # the env var in the PARENT instead. (Not strictly needed here since the marker
+  # files make feedback_root() resolve to tmp_root, but kept for robustness.)
+  Sys.setenv(BOWTIE_APP_ROOT = tmp_root); on.exit(Sys.unsetenv("BOWTIE_APP_ROOT"), add = TRUE)
   out <- system2("Rscript",
                  args = c("feedback_status_cli.R", "FB-20260324-154354-6373",
-                          "resolved", shQuote(note_file), "skill"),
-                 stdout = TRUE, stderr = TRUE,
-                 env = paste0("BOWTIE_APP_ROOT=", tmp_root))
+                          "resolved", note_file, "skill"),   # bare path; system2 quotes
+                 stdout = TRUE, stderr = TRUE)
   res <- jsonlite::fromJSON(paste(out, collapse = ""))
   expect_true(isTRUE(res$success))
 
@@ -652,7 +723,7 @@ if (!isTRUE(res$success)) quit(status = 1L)
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `Rscript -e "testthat::test_file('tests/testthat/test-feedback-status.R')"`
-Expected: PASS (15 tests). If the local `Rscript` is not on PATH for `system2`, run the CLI manually from repo root and confirm a JSON `{"success":true,...}` is printed (see Task 6 Step 2), and `skip()`-guard this test.
+Expected: all prior tests PASS plus this new CLI test PASS. If the local `Rscript` is not reachable by `system2`, `skip()`-guard this test (the standalone CLI load is still covered by Task 6).
 
 - [ ] **Step 5: Commit**
 
@@ -679,37 +750,26 @@ Rscript -e "source('feedback_storage.R'); cat('ok:', exists('list_feedback'), ex
 Expected output: `ok: TRUE TRUE TRUE TRUE` (no "could not find function `%||%`", no
 "could not find function `log_*`", no library load messages).
 
-- [ ] **Step 2: Prove the CLI runs end-to-end against the real data dir (dry, reversible)**
+- [ ] **Step 2: Smoke-test the CLI from repo root without mutating live data**
 
-Pick an existing test entry id (e.g. `FB-20260325-071802-7467`), note its current
-status first:
-
-```bash
-Rscript -e "source('feedback_storage.R'); cat(read_feedback('FB-20260325-071802-7467')\$status, '\n')"
-```
-
-Write a note file with the Write tool (NOT shell redirection) at `tmp_note.txt`
-containing one line, then:
+The full CLI happy-path (argv + multi-line note file + status write) is already
+proven by the Task 5 test against a temp root. Here, just confirm the CLI loads
+standalone and the no-found path fails cleanly against the **real** dir — using a
+valid-format id that does not exist, so **nothing is written**. Run from repo root:
 
 ```bash
-Rscript feedback_status_cli.R FB-20260325-071802-7467 in_progress tmp_note.txt skill
+Rscript feedback_status_cli.R FB-00000000-000000-0000 resolved
 ```
 
-Expected: prints `{"success":true,...}`. Re-read to confirm `in_progress`, then
-**restore** it back to its original status and delete `tmp_note.txt`:
-
-```bash
-Rscript feedback_status_cli.R FB-20260325-071802-7467 open tmp_note.txt skill
-```
-
-(If the original status was not `open`, set it back to whatever Step 2's first
-command reported.)
+Expected: prints `{"success":false,"message":"Feedback not found.",...}` and exits
+non-zero. (Proves the CLI parses argv, sources `feedback_storage.R` standalone, and
+the validation path returns cleanly; the live `data/feedback/` is untouched.)
 
 - [ ] **Step 3: Run the full new test file once more and confirm green**
 
 Run: `Rscript -e "testthat::test_file('tests/testthat/test-feedback-status.R')"`
-Expected: all tests PASS (or the one CLI test SKIPs if `Rscript` is unavailable to
-`system2` — which Step 2 has already covered manually).
+Expected: all tests PASS (or the one CLI `system2` test SKIPs if `Rscript` is
+unavailable to `system2`).
 
 - [ ] **Step 4: Confirm the file is picked up by the suite runner**
 
@@ -731,13 +791,27 @@ If nothing changed in this task, skip the commit.
 ## Acceptance criteria (Plan 1a complete when all true)
 
 - [ ] `Rscript -e "source('feedback_storage.R'); ..."` loads with no Shiny/global.R and no missing-symbol errors (Task 6 Step 1).
-- [ ] `Rscript feedback_status_cli.R <id> <status> <note_file> skill` updates a record and prints `{"success":true,...}` (Task 6 Step 2).
-- [ ] `tests/testthat/test-feedback-status.R` passes (15 tests; 1 may skip on `system2(wd=)`-less builds).
+- [ ] The CLI happy-path (argv + multi-line note file → `{"success":true,...}`) passes via the Task 5 test against a temp root; the no-found path returns `{"success":false,...}` from repo root (Task 6 Step 2).
+- [ ] `tests/testthat/test-feedback-status.R` passes (~24 tests; the one `system2` CLI test may skip if `Rscript` is unavailable to `system2`).
 - [ ] `feedback_storage.R` contains no `library(...)`, no `log_*()`, no `message()/print()/warning()` for control flow, and all jsonlite calls are `jsonlite::`-namespaced.
 - [ ] No file outside `feedback_dir` is ever read or written (id-regex + same-dir temp).
 
 ## Notes for the implementer
 
+- **Execution order:** Tasks 1–6 are **sequential, not parallelizable** — they
+  share two append-only targets (`feedback_storage.R` and the single growing test
+  file). Each later task's tests reference fixtures (`write_fb`, `new_fb_dir`)
+  defined in Task 1. Do not recreate either file from scratch in a later task.
+- **cwd precondition:** every `Run:`/`git` command assumes **cwd = repo root**
+  (this harness sets it automatically; otherwise `cd` there first). The repo path
+  contains spaces, so the relative-path commands are deliberately used to avoid
+  quoting issues — keep them relative.
+- **Commit trailer:** end every commit message with the harness-required trailer
+  `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>` (omitted
+  from the per-task blocks above for brevity).
+- **testthat version:** requires testthat ≥ 3.0 (3e). On 3.x, `test_file()` loads
+  `helper-*.R` from the test dir (verified), so `find_app_root()` is available in
+  the test. On a pre-3.0 testthat it would not be — use the project test runner.
 - **Do NOT modify** `feedback_module.R`, `ui_content_sections.R`, or `global.R` in
   Plan 1a — that is Plan 1b. This plan ships a self-contained, separately testable
   storage layer.
