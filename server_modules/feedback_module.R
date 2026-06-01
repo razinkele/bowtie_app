@@ -216,10 +216,15 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
                            rownames = FALSE, options = list(dom = "t")))
     }
 
-    # Hide submitter emails from non-admins (PII). Email is column index 8, after
-    # the columnDefs targets below (0,1,5,7), so dropping it leaves those valid.
+    # For non-admins, hide submitter PII (Email) and internal resolution detail
+    # (notes / who/when resolved). They keep ID..Description + Status + Version.
+    # All hidden columns are index >= 8, after the columnDefs targets (0,1,5,7),
+    # so those remain valid.
     df_display <- df
-    if (!is_feedback_admin()) df_display$Email <- NULL
+    if (!is_feedback_admin()) {
+      df_display[c("Email", "Resolution_Note", "Resolved_By",
+                   "Resolved_At", "Resolved_Version")] <- NULL
+    }
     DT::datatable(df_display,
       options = list(
         pageLength = 20,
