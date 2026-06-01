@@ -150,11 +150,16 @@ feedback_root <- function() {
 
 feedback_dir_default <- function() file.path(feedback_root(), "data", "feedback")
 
-# Normalize a possibly-missing status. Missing/empty/NA -> "open".
-# A present-but-unknown status string is preserved as-is so the admin can see
-# and correct it (list view shows it; update_feedback_status can change it).
+# Normalize a possibly-missing status. Missing/empty/NA/malformed -> "open".
+# A present-but-unknown SCALAR status string is preserved as-is so the admin can
+# see and correct it (list view shows it; update_feedback_status can change it).
+# length != 1 (NULL, character(0), or a multi-element array like {"status":["a","b"]})
+# normalizes to "open" — this guard is REQUIRED: `if (is.na(s))` on a length>1
+# vector errors with "'length = 2' in coercion to 'logical(1)'", and this call is
+# outside the fromJSON tryCatch, so an unguarded multi-element status would crash
+# the whole table/read.
 .normalize_status <- function(s) {
-  if (is.null(s) || length(s) == 0) return("open")
+  if (is.null(s) || length(s) != 1) return("open")
   if (is.na(s) || !nzchar(s)) return("open")
   s
 }
@@ -209,8 +214,19 @@ test_that("read_feedback normalizes JSON null / empty / NA status to open", {
   expect_identical(read_feedback("FB-20260324-154354-6373", feedback_dir = dir)$status, "open")
   write_fb(dir, "FB-20260325-071802-7467", list(status = ""))
   expect_identical(read_feedback("FB-20260325-071802-7467", feedback_dir = dir)$status, "open")
-  # direct normalizer check for NA
+  # direct normalizer checks: NA, and length != 1 (NULL / char(0) / multi-element)
   expect_identical(.normalize_status(NA_character_), "open")
+  expect_identical(.normalize_status(NULL), "open")
+  expect_identical(.normalize_status(character(0)), "open")
+  expect_identical(.normalize_status(c("a", "b")), "open")  # must NOT error on length>1
+})
+
+test_that("read_feedback survives a multi-element status array (no length-2 if() crash)", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  writeLines('{"id":"FB-20260324-154354-6373","status":["a","b"],"subject":"s"}',
+             file.path(dir, "FB-20260324-154354-6373.json"))
+  rec <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)  # must not error
+  expect_identical(rec$status, "open")
 })
 
 test_that("read_feedback returns NULL for non-list JSON (array/scalar) without crashing", {
@@ -333,13 +349,13 @@ Expected: prior tests PASS (Tasks 1–2), the new `list_feedback`/ordering/non-l
 Append to `feedback_storage.R`:
 
 ```r
-.FEEDBACK_COLUMNS <- c("ID","Timestamp","Type","Area","Priority","Status",
-                       "Subject","Description","Email","Version",
-                       "Resolution_Note","Resolved_By","Resolved_At","Resolved_Version")
+FEEDBACK_COLUMNS <- c("ID","Timestamp","Type","Area","Priority","Status",
+                      "Subject","Description","Email","Version",
+                      "Resolution_Note","Resolved_By","Resolved_At","Resolved_Version")
 
 .empty_feedback_df <- function() {
-  cols <- stats::setNames(rep(list(character(0)), length(.FEEDBACK_COLUMNS)),
-                          .FEEDBACK_COLUMNS)
+  cols <- stats::setNames(rep(list(character(0)), length(FEEDBACK_COLUMNS)),
+                          FEEDBACK_COLUMNS)
   df <- as.data.frame(cols, stringsAsFactors = FALSE)
   attr(df, "skipped_files") <- 0L
   df
@@ -357,6 +373,8 @@ list_feedback <- function(status = NULL, feedback_dir = feedback_dir_default()) 
     rec <- tryCatch(jsonlite::fromJSON(readLines(f, warn = FALSE)),
                     error = function(e) NULL)
     if (is.null(rec) || !is.list(rec)) { skipped <<- skipped + 1L; return(NULL) }
+    # NOTE: column order/count MUST match FEEDBACK_COLUMNS (the Task 3 column-
+    # contract test asserts names(df) == the same list, catching any drift).
     data.frame(
       ID = rec$id %||% "",
       Timestamp = rec$timestamp %||% "",
@@ -792,9 +810,35 @@ If nothing changed in this task, skip the commit.
 
 - [ ] `Rscript -e "source('feedback_storage.R'); ..."` loads with no Shiny/global.R and no missing-symbol errors (Task 6 Step 1).
 - [ ] The CLI happy-path (argv + multi-line note file → `{"success":true,...}`) passes via the Task 5 test against a temp root; the no-found path returns `{"success":false,...}` from repo root (Task 6 Step 2).
-- [ ] `tests/testthat/test-feedback-status.R` passes (~24 tests; the one `system2` CLI test may skip if `Rscript` is unavailable to `system2`).
+- [ ] `tests/testthat/test-feedback-status.R` passes (~22 `test_that` blocks / 60+ assertions; verified green end-to-end in a sandbox dry-run. The one `system2` CLI test may skip if `Rscript` is unavailable to `system2`).
 - [ ] `feedback_storage.R` contains no `library(...)`, no `log_*()`, no `message()/print()/warning()` for control flow, and all jsonlite calls are `jsonlite::`-namespaced.
 - [ ] No file outside `feedback_dir` is ever read or written (id-regex + same-dir temp).
+
+## Hand-off notes for Plan 1b / Plan 2 (seam verified, no 1a rework needed)
+
+A forward-compatibility review confirmed 1a's outputs satisfy 1b/2. Carry these
+into those plans (they are NOT changes to 1a):
+
+- **DT reindex (1b):** with `Status` inserted at index 5 (0-based), the existing
+  module's `columnDefs` 300px width target at index 6 (was `Description`) now
+  points at `Subject` — move it to index 7, and add a narrow width target for the
+  `Status` badge at index 5. `order = list(list(1, "desc"))` (Timestamp) is
+  unaffected (Timestamp stays index 1).
+- **Export vs truncation (1b):** `list_feedback()` returns `Description`
+  **untruncated** and includes the resolution fields. The 1b wrapper truncates
+  `Description` to 200 for the *table* only; the CSV download handler should use
+  the untruncated frame, and must **never truncate `Resolution_Note`** (the spec
+  requires near-cap notes to survive the `sanitize_excel_text` path).
+- **APP_VERSION (1b):** call `update_feedback_status(...)` **without** a `version`
+  arg — it defaults internally via `if (exists("APP_VERSION"))`, which resolves to
+  the app global at Shiny runtime. Do not pass `version = ""`.
+- **CLI contract (Plan 2):** use the **actual Task-5 CLI** here (usage guard +
+  `quit(status = 1L)` on failure), not the spec's looser inline sketch. The skill
+  must treat a **non-zero exit code** as failure (in addition to parsing the JSON
+  `success` field). Arg order, `resolved_by` defaulting to `"skill"`, and the
+  row-records JSON from `list_feedback()` all match Part B's commands.
+- **Cosmetic:** `resolution_log` lines use ASCII `->`; spec A1 shows `→`. Tests do
+  not depend on the glyph; align if desired.
 
 ## Notes for the implementer
 
