@@ -40,7 +40,8 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
       priority = input$feedback_priority %||% "medium",
       email = trimws(input$feedback_email %||% ""),
       app_version = if (exists("APP_VERSION")) APP_VERSION else "unknown",
-      session_id = substr(session$token, 1, 8)
+      session_id = substr(session$token, 1, 8),
+      status = "open"  # self-describing on disk (read-time default covers legacy files)
     )
 
     # Save as JSON
@@ -50,6 +51,10 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
       writeLines(jsonlite::toJSON(feedback, auto_unbox = TRUE, pretty = TRUE), file_path)
 
       log_info(paste("[FEEDBACK] Saved:", feedback$id, "-", feedback$type, "-", feedback$subject))
+
+      # Record this id in the browser so the submitter sees its status later
+      # (across sessions — the session_id filter alone resets every session).
+      session$sendCustomMessage("feedback_store_id", feedback$id)
 
       # Clear form
       updateTextInput(session, "feedback_subject", value = "")
