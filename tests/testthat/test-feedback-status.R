@@ -47,3 +47,50 @@ test_that("feedback_root locates the app root (contains global.R + app.R)", {
   expect_true(file.exists(file.path(root, "global.R")))
   expect_true(file.exists(file.path(root, "app.R")))
 })
+
+test_that("read_feedback returns a record and defaults missing status to open", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373")  # legacy: no status field
+  rec <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)
+  expect_type(rec, "list")
+  expect_identical(rec$subject, "Test subject")
+  expect_identical(.normalize_status(rec$status), "open")
+})
+
+test_that("read_feedback rejects malformed / traversal ids and missing files", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  expect_null(read_feedback("../../etc/passwd", feedback_dir = dir))
+  expect_null(read_feedback("not-an-id", feedback_dir = dir))
+  expect_null(read_feedback("FB-20260324-154354-6373", feedback_dir = dir))  # not written
+})
+
+test_that("read_feedback normalizes JSON null / empty / NA status to open", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  # JSON null: write raw so the field is literally null
+  writeLines('{"id":"FB-20260324-154354-6373","status":null,"subject":"s"}',
+             file.path(dir, "FB-20260324-154354-6373.json"))
+  expect_identical(read_feedback("FB-20260324-154354-6373", feedback_dir = dir)$status, "open")
+  write_fb(dir, "FB-20260325-071802-7467", list(status = ""))
+  expect_identical(read_feedback("FB-20260325-071802-7467", feedback_dir = dir)$status, "open")
+  # direct normalizer checks: NA, and length != 1 (NULL / char(0) / multi-element)
+  expect_identical(.normalize_status(NA_character_), "open")
+  expect_identical(.normalize_status(NULL), "open")
+  expect_identical(.normalize_status(character(0)), "open")
+  expect_identical(.normalize_status(c("a", "b")), "open")  # must NOT error on length>1
+})
+
+test_that("read_feedback survives a multi-element status array (no length-2 if() crash)", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  writeLines('{"id":"FB-20260324-154354-6373","status":["a","b"],"subject":"s"}',
+             file.path(dir, "FB-20260324-154354-6373.json"))
+  rec <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)  # must not error
+  expect_identical(rec$status, "open")
+})
+
+test_that("read_feedback returns NULL for non-list JSON (array/scalar) without crashing", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  writeLines("[1,2,3]", file.path(dir, "FB-20260324-154354-6373.json"))
+  writeLines("42",      file.path(dir, "FB-20260325-071802-7467.json"))
+  expect_null(read_feedback("FB-20260324-154354-6373", feedback_dir = dir))
+  expect_null(read_feedback("FB-20260325-071802-7467", feedback_dir = dir))
+})

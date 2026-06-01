@@ -48,3 +48,18 @@ feedback_dir_default <- function() file.path(feedback_root(), "data", "feedback"
   if (is.na(s) || !nzchar(s)) return("open")
   s
 }
+
+# Read one full record (incl resolution_log). Returns NULL if id is malformed,
+# the file is missing, or the JSON is unparseable. Status is normalized.
+read_feedback <- function(id, feedback_dir = feedback_dir_default()) {
+  if (is.null(id) || length(id) != 1 || is.na(id) || !grepl(FEEDBACK_ID_PATTERN, id)) {
+    return(NULL)
+  }
+  path <- file.path(feedback_dir, paste0(id, ".json"))
+  if (!file.exists(path)) return(NULL)
+  rec <- tryCatch(jsonlite::fromJSON(readLines(path, warn = FALSE)),
+                  error = function(e) NULL)
+  if (is.null(rec) || !is.list(rec)) return(NULL)   # guard: array/scalar JSON -> no $-on-atomic crash
+  rec$status <- .normalize_status(rec$status)
+  rec
+}
