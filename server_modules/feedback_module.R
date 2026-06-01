@@ -94,8 +94,15 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
     items <- lapply(files, function(f) {
       tryCatch({
         fb <- jsonlite::fromJSON(readLines(f, warn = FALSE))
-        # Only show current session's feedback in sidebar
-        if (!is.null(fb$session_id) && fb$session_id != substr(session$token, 1, 8)) return(NULL)
+        # Show items this browser submitted (localStorage ids), falling back to the
+        # current session's id for the very first visit before any id is stored.
+        my_ids <- input$feedback_my_ids
+        is_mine <- if (!is.null(my_ids) && length(my_ids) > 0) {
+          !is.null(fb$id) && fb$id %in% my_ids
+        } else {
+          !is.null(fb$session_id) && fb$session_id == substr(session$token, 1, 8)
+        }
+        if (!isTRUE(is_mine)) return(NULL)
         type_badge <- switch(fb$type,
           "bug" = tags$span(class = "badge bg-danger", "Bug"),
           "suggestion" = tags$span(class = "badge bg-info", "Suggestion"),
@@ -108,8 +115,16 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
           "medium" = tags$span(class = "badge bg-info", "Medium"),
           tags$span(class = "badge bg-secondary", "Low")
         )
+        status_val <- if (is.null(fb$status) || length(fb$status) != 1 || !nzchar(fb$status)) "open" else fb$status
+        status_badge <- switch(status_val,
+          "resolved"    = tags$span(class = "badge bg-success", "Resolved"),
+          "in_progress" = tags$span(class = "badge bg-primary", "In Progress"),
+          "wont_fix"    = tags$span(class = "badge bg-secondary", "Won't Fix"),
+          "duplicate"   = tags$span(class = "badge bg-secondary", "Duplicate"),
+          tags$span(class = "badge bg-light text-dark", "Open")
+        )
         div(class = "border-bottom pb-2 mb-2",
-          div(type_badge, " ", priority_badge),
+          div(type_badge, " ", priority_badge, " ", status_badge),
           tags$strong(fb$subject),
           br(),
           tags$small(class = "text-muted", fb$timestamp)
@@ -161,13 +176,19 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
     n_features <- sum(df$Type == "feature")
     n_critical <- sum(df$Priority == "critical")
     n_high <- sum(df$Priority == "high")
+    n_open <- sum(df$Status == "open")
+    n_inprog <- sum(df$Status == "in_progress")
+    n_resolved <- sum(df$Status == "resolved")
     tagList(
       tags$span(class = "badge bg-secondary me-1", paste(nrow(df), "total")),
       if (n_bugs > 0) tags$span(class = "badge bg-danger me-1", paste(n_bugs, "bugs")),
       if (n_suggestions > 0) tags$span(class = "badge bg-info me-1", paste(n_suggestions, "suggestions")),
       if (n_features > 0) tags$span(class = "badge bg-success me-1", paste(n_features, "features")),
       if (n_critical > 0) tags$span(class = "badge bg-danger me-1", paste(n_critical, "critical")),
-      if (n_high > 0) tags$span(class = "badge bg-warning me-1", paste(n_high, "high"))
+      if (n_high > 0) tags$span(class = "badge bg-warning me-1", paste(n_high, "high")),
+      if (n_open > 0) tags$span(class = "badge bg-light text-dark me-1", paste(n_open, "open")),
+      if (n_inprog > 0) tags$span(class = "badge bg-primary me-1", paste(n_inprog, "in progress")),
+      if (n_resolved > 0) tags$span(class = "badge bg-success me-1", paste(n_resolved, "resolved"))
     )
   })
 
