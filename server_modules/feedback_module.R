@@ -166,9 +166,8 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
     feedback_data(load_all_feedback())
   })
 
-  # Summary stats
+  # Summary stats (viewable by all users)
   output$feedback_summary_stats <- renderUI({
-    req(is_feedback_admin())  # admin-only
     df <- feedback_data()
     if (nrow(df) == 0) return(tags$span(class = "text-muted", "No feedback yet"))
     n_bugs <- sum(df$Type == "bug")
@@ -192,9 +191,8 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
     )
   })
 
-  # Filtered feedback table
+  # Filtered feedback table (viewable by all; Email hidden from non-admins)
   output$feedback_admin_table <- DT::renderDT({
-    req(is_feedback_admin())  # admin-only: table exposes every user's email/subject/description
     df <- feedback_data()
     if (nrow(df) == 0) return(NULL)
 
@@ -212,13 +210,17 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
       df <- df[df$Status == status_filter, , drop = FALSE]
     }
 
-    displayedFeedback(df)  # capture exactly what the table shows (for row->id mapping)
+    displayedFeedback(df)  # capture full frame (for row->id mapping + the editor)
     if (nrow(df) == 0) {
       return(DT::datatable(data.frame(Message = "No feedback matches these filters."),
                            rownames = FALSE, options = list(dom = "t")))
     }
 
-    DT::datatable(df,
+    # Hide submitter emails from non-admins (PII). Email is column index 8, after
+    # the columnDefs targets below (0,1,5,7), so dropping it leaves those valid.
+    df_display <- df
+    if (!is_feedback_admin()) df_display$Email <- NULL
+    DT::datatable(df_display,
       options = list(
         pageLength = 20,
         dom = "ftp",
@@ -260,27 +262,47 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
     }
   )
 
-  # Status-edit panel: renders when an admin selects a table row.
+  # Status panel: renders for any user when a table row is selected. Admins get
+  # the editable controls; non-admins see the current status read-only (marking
+  # stays admin-only).
   output$feedback_status_editor <- renderUI({
-    if (!is_feedback_admin()) return(NULL)
     sel <- input$feedback_admin_table_rows_selected
     df <- displayedFeedback()
     if (is.null(sel) || length(sel) != 1 || nrow(df) < sel) return(NULL)
     row <- df[sel, , drop = FALSE]
-    div(class = "card mt-3 border-warning",
-      div(class = "card-header bg-warning", icon("pen"), " Update status — ",
-          tags$code(row$ID), " ", tags$strong(row$Subject)),
-      div(class = "card-body",
-        selectInput("feedback_new_status", "New status",
-          choices = c("Open" = "open", "In Progress" = "in_progress",
-                      "Resolved" = "resolved", "Won't Fix" = "wont_fix",
-                      "Duplicate" = "duplicate"),
-          selected = row$Status, width = "100%"),
-        textAreaInput("feedback_resolution_note", "Resolution note", rows = 3, width = "100%"),
-        actionButton("feedback_update_status", tagList(icon("save"), " Update status"),
-                     class = "btn-warning")
+
+    if (is_feedback_admin()) {
+      div(class = "card mt-3 border-warning",
+        div(class = "card-header bg-warning", icon("pen"), " Update status — ",
+            tags$code(row$ID), " ", tags$strong(row$Subject)),
+        div(class = "card-body",
+          selectInput("feedback_new_status", "New status",
+            choices = c("Open" = "open", "In Progress" = "in_progress",
+                        "Resolved" = "resolved", "Won't Fix" = "wont_fix",
+                        "Duplicate" = "duplicate"),
+            selected = row$Status, width = "100%"),
+          textAreaInput("feedback_resolution_note", "Resolution note", rows = 3, width = "100%"),
+          actionButton("feedback_update_status", tagList(icon("save"), " Update status"),
+                       class = "btn-warning")
+        )
       )
-    )
+    } else {
+      # Non-admins: view-only. Label derived from the validated enum (no raw text).
+      status_label <- switch(row$Status,
+        "resolved"    = "Resolved",
+        "in_progress" = "In Progress",
+        "wont_fix"    = "Won't Fix",
+        "duplicate"   = "Duplicate",
+        "Open")
+      div(class = "card mt-3 border-secondary",
+        div(class = "card-header bg-secondary text-white", icon("eye"), " ",
+            tags$code(row$ID), " ", tags$strong(row$Subject)),
+        div(class = "card-body",
+          tags$p(class = "mb-1", tags$strong("Status: "), status_label),
+          tags$small(class = "text-muted", icon("lock"), " Only admins can change status.")
+        )
+      )
+    }
   })
 
   observeEvent(input$feedback_update_status, {
