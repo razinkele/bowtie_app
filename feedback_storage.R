@@ -117,3 +117,83 @@ list_feedback <- function(status = NULL, feedback_dir = feedback_dir_default()) 
   attr(df, "skipped_files") <- skipped
   df
 }
+
+# Atomic write: temp file in the SAME directory (intra-volume rename), checked
+# rename. On failure (e.g. OneDrive lock) clean up and return FALSE — NO
+# file.copy fallback (it is not atomic).
+.atomic_write_json <- function(record, target, feedback_dir) {
+  tmp <- tempfile(tmpdir = feedback_dir, fileext = ".json.tmp")
+  wrote <- tryCatch({
+    writeLines(jsonlite::toJSON(record, auto_unbox = TRUE, pretty = TRUE), tmp)
+    TRUE
+  }, error = function(e) FALSE)
+  if (!wrote) { if (file.exists(tmp)) unlink(tmp); return(FALSE) }
+  if (!file.rename(tmp, target)) { if (file.exists(tmp)) unlink(tmp); return(FALSE) }
+  TRUE
+}
+
+# Update one record's status. Returns list(success, message, record).
+# Never stop()s on the validation paths.
+update_feedback_status <- function(id, new_status, note = "", resolved_by = "",
+                                   version = NULL,
+                                   feedback_dir = feedback_dir_default()) {
+  if (is.null(id) || length(id) != 1 || is.na(id) || !grepl(FEEDBACK_ID_PATTERN, id)) {
+    return(list(success = FALSE, message = "Invalid feedback id.", record = NULL))
+  }
+  if (!is.character(new_status) || length(new_status) != 1 ||
+      !new_status %in% VALID_FEEDBACK_STATUSES) {
+    return(list(success = FALSE,
+                message = paste("Invalid status:", new_status %||% "NULL"),
+                record = NULL))
+  }
+  note <- note %||% ""
+  if (nchar(note) > MAX_RESOLUTION_NOTE_CHARS) {
+    return(list(success = FALSE, message = "Resolution note too long.", record = NULL))
+  }
+  rec <- read_feedback(id, feedback_dir)
+  if (is.null(rec)) {
+    return(list(success = FALSE, message = "Feedback not found.", record = NULL))
+  }
+
+  if (is.null(version) || !nzchar(version %||% "")) {
+    version <- if (exists("APP_VERSION")) APP_VERSION else "unknown"
+  }
+  resolved_by <- resolved_by %||% ""
+  old_status  <- .normalize_status(rec$status)
+  ts          <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
+
+  rec$status     <- new_status
+  rec$updated_at <- ts
+  if (new_status %in% TERMINAL_FEEDBACK_STATUSES) {
+    rec$resolution_note  <- note
+    rec$resolved_at      <- ts
+    rec$resolved_by      <- resolved_by
+    rec$resolved_version <- version
+  } else {
+    rec$resolution_note  <- ""
+    rec$resolved_at      <- ""
+    rec$resolved_by      <- ""
+    rec$resolved_version <- ""
+  }
+
+  # Collapse the note to ONE physical line for the log (a note may contain
+  # newlines — esp. via the CLI note-file — which would corrupt the line-
+  # delimited resolution_log and inflate any line count). The full multi-line
+  # note is preserved in rec$resolution_note above.
+  note_one_line <- gsub("[\r\n]+", " ", note)
+  line <- sprintf("%s %s: %s->%s (%s)", ts,
+                  if (nzchar(resolved_by)) resolved_by else "?",
+                  old_status, new_status, note_one_line)
+  prev <- rec$resolution_log %||% ""
+  rec$resolution_log <- if (nzchar(prev)) paste(prev, line, sep = "\n") else line
+
+  ok <- .atomic_write_json(rec, file.path(feedback_dir, paste0(id, ".json")), feedback_dir)
+  if (!ok) {
+    return(list(success = FALSE,
+                message = "Could not write feedback file (locked?); try again.",
+                record = NULL))
+  }
+  list(success = TRUE,
+       message = paste0("Status updated to '", new_status, "'."),
+       record = rec)
+}

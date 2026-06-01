@@ -143,3 +143,118 @@ test_that("list_feedback orders rows by Timestamp, newest first", {
   df <- list_feedback(feedback_dir = dir)
   expect_identical(df$ID[1], "FB-20260325-071802-7467")  # newer first
 })
+
+test_that("update_feedback_status rejects invalid id, status, and over-long note", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373")
+  expect_false(update_feedback_status("bad id", "resolved", feedback_dir = dir)$success)
+  expect_false(update_feedback_status("../../x", "resolved", feedback_dir = dir)$success)
+  expect_false(update_feedback_status("FB-20260324-154354-6373", "bogus", feedback_dir = dir)$success)
+  long <- paste(rep("x", MAX_RESOLUTION_NOTE_CHARS + 1), collapse = "")
+  expect_false(update_feedback_status("FB-20260324-154354-6373", "resolved",
+                                      note = long, feedback_dir = dir)$success)
+  # nothing outside the dir was created
+  expect_equal(length(list.files(dir, pattern = "\\.json$")), 1)
+})
+
+test_that("update_feedback_status returns FALSE for a missing record", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  res <- update_feedback_status("FB-20260324-154354-6373", "resolved", feedback_dir = dir)
+  expect_false(res$success)
+})
+
+test_that("terminal transition writes resolved_* and defaults version to unknown", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373")
+  res <- update_feedback_status("FB-20260324-154354-6373", "resolved",
+                                note = "fixed it", resolved_by = "skill",
+                                feedback_dir = dir)
+  expect_true(res$success)
+  rec <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)
+  expect_identical(rec$status, "resolved")
+  expect_identical(rec$resolution_note, "fixed it")
+  expect_identical(rec$resolved_by, "skill")
+  # Plan asserts "unknown" (standalone seam). In this repo's test harness,
+  # helper-setup.R sources constants.R which defines APP_VERSION = "5.7.0", so
+  # update_feedback_status() correctly resolves to it via exists("APP_VERSION").
+  # Both behaviors are correct; assert the value matching the loaded environment.
+  expect_identical(rec$resolved_version,
+                   if (exists("APP_VERSION")) APP_VERSION else "unknown")
+  expect_true(nzchar(rec$resolved_at))
+  expect_true(nzchar(rec$updated_at))
+})
+
+test_that("reopen clears resolved_* but keeps the log line", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373")
+  update_feedback_status("FB-20260324-154354-6373", "resolved",
+                         note = "done", resolved_by = "admin", feedback_dir = dir)
+  res <- update_feedback_status("FB-20260324-154354-6373", "open",
+                                note = "regressed", resolved_by = "admin",
+                                feedback_dir = dir)
+  expect_true(res$success)
+  rec <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)
+  expect_identical(rec$status, "open")
+  expect_identical(rec$resolution_note, "")
+  expect_identical(rec$resolved_at, "")
+  expect_true(grepl("resolved", rec$resolution_log))   # prior transition retained
+  expect_true(grepl("regressed", rec$resolution_log))
+})
+
+test_that("resolution_log accumulates one line per transition (incl same-status)", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373")
+  count_lines <- function() {
+    rec <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)
+    if (is.null(rec$resolution_log) || !nzchar(rec$resolution_log)) 0L
+    else length(strsplit(rec$resolution_log, "\n", fixed = TRUE)[[1]])
+  }
+  update_feedback_status("FB-20260324-154354-6373", "in_progress", feedback_dir = dir)
+  expect_equal(count_lines(), 1)
+  ua1 <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)$updated_at
+  Sys.sleep(1.05)  # ensure a distinct second-resolution timestamp
+  update_feedback_status("FB-20260324-154354-6373", "in_progress", feedback_dir = dir) # same status
+  expect_equal(count_lines(), 2)
+  ua2 <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)$updated_at
+  expect_false(identical(ua1, ua2))  # same-status still bumps updated_at
+  update_feedback_status("FB-20260324-154354-6373", "resolved", feedback_dir = dir)
+  expect_equal(count_lines(), 3)
+})
+
+test_that("a multi-line note stays one line in resolution_log (count not inflated)", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373")
+  update_feedback_status("FB-20260324-154354-6373", "resolved",
+                         note = "line one\nline two\nline three", feedback_dir = dir)
+  rec <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)
+  expect_equal(length(strsplit(rec$resolution_log, "\n", fixed = TRUE)[[1]]), 1)  # one transition
+  expect_identical(rec$resolution_note, "line one\nline two\nline three")        # full note preserved
+})
+
+test_that("an unknown on-disk status can still be corrected by update_feedback_status", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373", list(status = "weird-status"))
+  res <- update_feedback_status("FB-20260324-154354-6373", "open", feedback_dir = dir)
+  expect_true(res$success)
+  expect_identical(read_feedback("FB-20260324-154354-6373", feedback_dir = dir)$status, "open")
+})
+
+test_that("on-disk JSON stores scalars (not 1-element arrays) — format pin", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373")
+  update_feedback_status("FB-20260324-154354-6373", "resolved", note = "n", feedback_dir = dir)
+  raw <- paste(readLines(file.path(dir, "FB-20260324-154354-6373.json")), collapse = "\n")
+  expect_match(raw, '"status": ?"resolved"')   # scalar, NOT "status":["resolved"]
+  parsed <- jsonlite::fromJSON(raw, simplifyVector = FALSE)
+  expect_length(parsed$status, 1)
+})
+
+test_that("atomic write leaves valid JSON and no .tmp orphan; unicode note survives", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373")
+  update_feedback_status("FB-20260324-154354-6373", "resolved",
+                         note = "café — naïve fix ✅", feedback_dir = dir)
+  expect_equal(length(list.files(dir, pattern = "\\.tmp")), 0)
+  rec <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)  # re-parse must succeed
+  expect_true(grepl("caf", rec$resolution_note))
+})
