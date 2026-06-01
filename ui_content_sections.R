@@ -1031,7 +1031,14 @@ get_feedback_content <- function() {
                           "Medium" = "medium", "Low" = "low"),
               width = "100%")
           ),
-          column(6, class = "text-end pt-4",
+          column(3,
+            selectInput("filter_feedback_status", "Filter by Status",
+              choices = c("All" = "all", "Open" = "open", "In Progress" = "in_progress",
+                          "Resolved" = "resolved", "Won't Fix" = "wont_fix",
+                          "Duplicate" = "duplicate"),
+              width = "100%")
+          ),
+          column(3, class = "text-end pt-4",
             uiOutput("feedback_summary_stats")
           )
         ),

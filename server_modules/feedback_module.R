@@ -143,6 +143,7 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
 
   # Reactive to reload feedback data
   feedback_data <- reactiveVal(data.frame())
+  displayedFeedback <- reactiveVal(data.frame())  # exact post-filter frame shown in the admin DT
 
   observe({
     input$submit_feedback
@@ -185,8 +186,16 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
     if (!is.null(priority_filter) && priority_filter != "all") {
       df <- df[df$Priority == priority_filter, , drop = FALSE]
     }
+    status_filter <- input$filter_feedback_status
+    if (!is.null(status_filter) && status_filter != "all") {
+      df <- df[df$Status == status_filter, , drop = FALSE]
+    }
 
-    if (nrow(df) == 0) return(NULL)
+    displayedFeedback(df)  # capture exactly what the table shows (for row->id mapping)
+    if (nrow(df) == 0) {
+      return(DT::datatable(data.frame(Message = "No feedback matches these filters."),
+                           rownames = FALSE, options = list(dom = "t")))
+    }
 
     DT::datatable(df,
       options = list(
@@ -196,7 +205,8 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
         columnDefs = list(
           list(width = "80px", targets = c(0)),
           list(width = "120px", targets = c(1)),
-          list(width = "300px", targets = c(6))
+          list(width = "90px", targets = c(5)),
+          list(width = "300px", targets = c(7))
         )
       ),
       rownames = FALSE,
