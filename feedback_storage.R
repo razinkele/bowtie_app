@@ -63,3 +63,57 @@ read_feedback <- function(id, feedback_dir = feedback_dir_default()) {
   rec$status <- .normalize_status(rec$status)
   rec
 }
+
+FEEDBACK_COLUMNS <- c("ID","Timestamp","Type","Area","Priority","Status",
+                      "Subject","Description","Email","Version",
+                      "Resolution_Note","Resolved_By","Resolved_At","Resolved_Version")
+
+.empty_feedback_df <- function() {
+  cols <- stats::setNames(rep(list(character(0)), length(FEEDBACK_COLUMNS)),
+                          FEEDBACK_COLUMNS)
+  df <- as.data.frame(cols, stringsAsFactors = FALSE)
+  attr(df, "skipped_files") <- 0L
+  df
+}
+
+# Flat data.frame, one row per entry, pinned column contract (Description NOT
+# truncated; resolution_log excluded). Typed 0-row frame when empty/missing.
+list_feedback <- function(status = NULL, feedback_dir = feedback_dir_default()) {
+  if (!dir.exists(feedback_dir)) return(.empty_feedback_df())
+  files <- list.files(feedback_dir, pattern = "\\.json$", full.names = TRUE)
+  if (length(files) == 0) return(.empty_feedback_df())
+
+  skipped <- 0L
+  rows <- lapply(files, function(f) {
+    rec <- tryCatch(jsonlite::fromJSON(readLines(f, warn = FALSE)),
+                    error = function(e) NULL)
+    if (is.null(rec) || !is.list(rec)) { skipped <<- skipped + 1L; return(NULL) }
+    # NOTE: column order/count MUST match FEEDBACK_COLUMNS (the Task 3 column-
+    # contract test asserts names(df) == the same list, catching any drift).
+    data.frame(
+      ID = rec$id %||% "",
+      Timestamp = rec$timestamp %||% "",
+      Type = rec$type %||% "",
+      Area = rec$area %||% "",
+      Priority = rec$priority %||% "",
+      Status = .normalize_status(rec$status),
+      Subject = rec$subject %||% "",
+      Description = rec$description %||% "",
+      Email = rec$email %||% "",
+      Version = rec$app_version %||% "",
+      Resolution_Note = rec$resolution_note %||% "",
+      Resolved_By = rec$resolved_by %||% "",
+      Resolved_At = rec$resolved_at %||% "",
+      Resolved_Version = rec$resolved_version %||% "",
+      stringsAsFactors = FALSE
+    )
+  })
+  rows <- Filter(Negate(is.null), rows)
+  df <- if (length(rows) == 0) .empty_feedback_df() else do.call(rbind, rows)
+  if (!is.null(status) && nrow(df) > 0) {
+    df <- df[df$Status == status, , drop = FALSE]
+  }
+  df <- df[order(df$Timestamp, decreasing = TRUE), , drop = FALSE]
+  attr(df, "skipped_files") <- skipped
+  df
+}

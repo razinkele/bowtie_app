@@ -94,3 +94,52 @@ test_that("read_feedback returns NULL for non-list JSON (array/scalar) without c
   expect_null(read_feedback("FB-20260324-154354-6373", feedback_dir = dir))
   expect_null(read_feedback("FB-20260325-071802-7467", feedback_dir = dir))
 })
+
+.expected_cols <- c("ID","Timestamp","Type","Area","Priority","Status",
+                    "Subject","Description","Email","Version",
+                    "Resolution_Note","Resolved_By","Resolved_At","Resolved_Version")
+
+test_that("list_feedback returns a typed 0-row frame when dir missing or empty", {
+  empty <- list_feedback(feedback_dir = file.path(tempdir(), "does-not-exist-xyz"))
+  expect_s3_class(empty, "data.frame")
+  expect_identical(names(empty), .expected_cols)
+  expect_equal(nrow(empty), 0)
+})
+
+test_that("list_feedback exposes the pinned column contract and defaults status", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373")                       # legacy, no status
+  write_fb(dir, "FB-20260325-071802-7467", list(status = "resolved"))
+  df <- list_feedback(feedback_dir = dir)
+  expect_identical(names(df), .expected_cols)
+  expect_equal(nrow(df), 2)
+  expect_setequal(df$Status, c("open", "resolved"))
+})
+
+test_that("list_feedback filters by status and never crashes on a bad status string", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373", list(status = "open"))
+  write_fb(dir, "FB-20260325-071802-7467", list(status = "weird-status"))
+  open_only <- list_feedback(status = "open", feedback_dir = dir)
+  expect_equal(nrow(open_only), 1)
+  all_rows <- list_feedback(feedback_dir = dir)         # must not crash on "weird-status"
+  expect_true("weird-status" %in% all_rows$Status)
+})
+
+test_that("list_feedback skips unparseable and non-list JSON files (counted in attr)", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373")
+  writeLines("{ not valid json", file.path(dir, "FB-20269999-999999-9999.json"))
+  writeLines("[1,2,3]",          file.path(dir, "FB-20269998-999999-9998.json"))  # valid JSON, non-list
+  df <- list_feedback(feedback_dir = dir)
+  expect_equal(nrow(df), 1)
+  expect_equal(attr(df, "skipped_files"), 2L)
+})
+
+test_that("list_feedback orders rows by Timestamp, newest first", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373", list(timestamp = "2026-03-24 15:43:54"))
+  write_fb(dir, "FB-20260325-071802-7467", list(timestamp = "2026-03-25 07:18:02"))
+  df <- list_feedback(feedback_dir = dir)
+  expect_identical(df$ID[1], "FB-20260325-071802-7467")  # newer first
+})
