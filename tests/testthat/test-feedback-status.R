@@ -258,3 +258,41 @@ test_that("atomic write leaves valid JSON and no .tmp orphan; unicode note survi
   rec <- read_feedback("FB-20260324-154354-6373", feedback_dir = dir)  # re-parse must succeed
   expect_true(grepl("caf", rec$resolution_note))
 })
+
+test_that("feedback_status_cli.R updates status from argv + note file", {
+  root <- find_app_root()
+  cli  <- file.path(root, "feedback_status_cli.R")
+  skip_if(!file.exists(cli), "feedback_status_cli.R not created yet")
+
+  # Temp app root containing the CLI's required marker + a feedback dir.
+  tmp_root <- tempfile(pattern = "cli_root_"); dir.create(tmp_root)
+  on.exit(unlink(tmp_root, recursive = TRUE), add = TRUE)
+  file.create(file.path(tmp_root, "global.R"), file.path(tmp_root, "app.R"))
+  file.copy(file.path(root, "feedback_storage.R"),
+            file.path(tmp_root, "feedback_storage.R"))
+  file.copy(cli, file.path(tmp_root, "feedback_status_cli.R"))
+  fb_dir <- file.path(tmp_root, "data", "feedback"); dir.create(fb_dir, recursive = TRUE)
+  write_fb(fb_dir, "FB-20260324-154354-6373")
+
+  note_file <- file.path(tmp_root, "note.txt")
+  writeLines(c("multi-line", "note with # hash and $dollar"), note_file)
+
+  # base R system2() has no `wd` arg — run the child with cwd = tmp_root via setwd.
+  # Restore cwd BEFORE the unlink(tmp_root) on.exit fires (after=FALSE prepends),
+  # else Windows can't delete the dir that is still the cwd.
+  old_wd <- setwd(tmp_root); on.exit(setwd(old_wd), add = TRUE, after = FALSE)
+  # system2(env=) is a no-op on Windows (passes "VAR=val" as a literal arg) — set
+  # the env var in the PARENT instead. (Not strictly needed here since the marker
+  # files make feedback_root() resolve to tmp_root, but kept for robustness.)
+  Sys.setenv(BOWTIE_APP_ROOT = tmp_root); on.exit(Sys.unsetenv("BOWTIE_APP_ROOT"), add = TRUE)
+  out <- system2("Rscript",
+                 args = c("feedback_status_cli.R", "FB-20260324-154354-6373",
+                          "resolved", note_file, "skill"),   # bare path; system2 quotes
+                 stdout = TRUE, stderr = TRUE)
+  res <- jsonlite::fromJSON(paste(out, collapse = ""))
+  expect_true(isTRUE(res$success))
+
+  rec <- read_feedback("FB-20260324-154354-6373", feedback_dir = fb_dir)
+  expect_identical(rec$status, "resolved")
+  expect_true(grepl("hash", rec$resolution_note))
+})
