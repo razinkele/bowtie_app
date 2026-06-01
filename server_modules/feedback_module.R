@@ -126,35 +126,14 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
   # ADMIN: Browse All Feedback
   # =========================================================================
 
-  # Helper to load all feedback as a data frame
+  # Helper to load all feedback as a data frame (thin wrapper over the shared
+  # storage layer — single source of truth). Adds nothing the storage layer
+  # doesn't already provide except UI-only Description truncation.
   load_all_feedback <- function() {
-    files <- list.files(feedback_dir, pattern = "\\.json$", full.names = TRUE)
-    if (length(files) == 0) return(data.frame())
-
-    rows <- lapply(files, function(f) {
-      tryCatch({
-        fb <- jsonlite::fromJSON(readLines(f, warn = FALSE))
-        data.frame(
-          ID = fb$id %||% "",
-          Timestamp = fb$timestamp %||% "",
-          Type = fb$type %||% "",
-          Area = fb$area %||% "",
-          Priority = fb$priority %||% "",
-          Subject = fb$subject %||% "",
-          Description = substr(fb$description %||% "", 1, 200),
-          Email = fb$email %||% "",
-          Version = fb$app_version %||% "",
-          stringsAsFactors = FALSE
-        )
-      }, error = function(e) {
-        log_warning(paste("[FEEDBACK] Failed to parse:", basename(f), "-", e$message))
-        NULL
-      })
-    })
-    rows <- Filter(Negate(is.null), rows)
-    if (length(rows) == 0) return(data.frame())
-    df <- do.call(rbind, rows)
-    df[order(df$Timestamp, decreasing = TRUE), ]
+    df <- list_feedback(feedback_dir = feedback_dir)
+    if (nrow(df) == 0) return(df)
+    df$Description <- substr(df$Description, 1, 200)  # table view only; full text stays on disk
+    df
   }
 
   # Reactive to reload feedback data
