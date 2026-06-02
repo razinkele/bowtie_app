@@ -51,6 +51,12 @@ ui <- dashboardPage(
       # User menu dropdown (dynamic - shows after login)
       uiOutput("header_user_menu"),
 
+      # Feedback & bug reports (moved from the sidebar to the top bar).
+      # Rendered via uiOutput (like header_user_menu) so bs4Dash's header
+      # tagAssert skips it; the rendered <a> carries the action-button class so
+      # clicks register as input$show_feedback.
+      uiOutput("header_feedback_btn"),
+
       # Help dropdown
       dropdownMenu(
         badgeStatus = "info",
@@ -236,10 +242,19 @@ ui <- dashboardPage(
         )
       ),
 
-      menuItem(
-        text = "Feedback",
-        tabName = "feedback",
-        icon = icon("comment-dots")
+      # Feedback was MOVED to the top bar (dashboardHeader rightUi, "show_feedback").
+      # This menuItem is kept but HIDDEN (d-none): bs4Dash's updateTabItems() needs a
+      # sidebar menuItem carrying this tabName to activate the body pane, so the
+      # header button's updateTabItems(.., "feedback") works. It is invisible in the
+      # sidebar; navigation happens only from the top-bar button.
+      tagAppendAttributes(
+        menuItem(
+          text = "Feedback",
+          tabName = "feedback",
+          icon = icon("comment-dots")
+        ),
+        class = "d-none",
+        style = "display: none !important;"
       )
     )
   ),

@@ -716,6 +716,25 @@ server <- function(input, output, session) {
     updateTabItems(session, "sidebar_menu", selected = "upload")
   })
 
+  # Top-bar Feedback button (moved from the sidebar) -> open the feedback tab.
+  # Rendered as a uiOutput so bs4Dash's dashboardHeader tagAssert skips it.
+  output$header_feedback_btn <- renderUI({
+    tags$li(
+      class = "nav-item",
+      tags$a(
+        id = "show_feedback",
+        class = "nav-link action-button",
+        href = "#",
+        title = "Feedback & Bug Reports",
+        icon("comment-dots")
+      )
+    )
+  })
+
+  observeEvent(input$show_feedback, {
+    updateTabItems(session, "sidebar_menu", selected = "feedback")
+  })
+
   # Empty state navigation buttons
   observeEvent(input$empty_upload, {
     updateTabItems(session, "sidebar_menu", selected = "upload")
