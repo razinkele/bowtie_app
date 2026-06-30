@@ -46,7 +46,7 @@ bayesian_packages <- c(
 dev_packages <- c(
   "testthat",
   "microbenchmark",
-  "pryr",
+  "lobstr",
   "profvis",
   "devtools"
 )
