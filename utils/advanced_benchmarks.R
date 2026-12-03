@@ -7,7 +7,7 @@ library(microbenchmark)
 library(ggplot2)
 library(dplyr)
 library(shiny)        # For icon() function in icon rendering benchmarks
-library(pryr)         # For memory usage analysis
+library(lobstr)         # For memory usage analysis
 library(jsonlite)     # For baseline comparison and JSON handling
 
 # =============================================================================
@@ -81,12 +81,12 @@ benchmark_consistency_fixes <- function() {
 
   # Test memory usage before and after loading all modules
   gc()  # Force garbage collection
-  memory_before <- pryr::mem_used()
+  memory_before <- lobstr::mem_used()
 
   # Load all modules with consistency fixes
   source("global.R")
 
-  memory_after <- pryr::mem_used()
+  memory_after <- lobstr::mem_used()
   memory_increase <- memory_after - memory_before
 
   results$memory_impact <- list(
@@ -136,7 +136,7 @@ detect_performance_regression <- function(baseline_file = "utils/performance_bas
 
   # 4. Memory Usage
   gc()
-  current_metrics$memory_usage <- as.numeric(pryr::mem_used()) / 1024^2  # MB
+  current_metrics$memory_usage <- as.numeric(lobstr::mem_used()) / 1024^2  # MB
 
   # Load baseline if exists, otherwise create it
   if (file.exists(baseline_file)) {
@@ -325,7 +325,7 @@ start_performance_monitor <- function(interval_seconds = 5) {
 
   repeat {
     current_time <- Sys.time()
-    current_memory <- as.numeric(pryr::mem_used()) / 1024^2
+    current_memory <- as.numeric(lobstr::mem_used()) / 1024^2
 
     monitor_data <- rbind(monitor_data, data.frame(
       timestamp = current_time,

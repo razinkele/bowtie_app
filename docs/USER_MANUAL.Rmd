@@ -701,19 +701,19 @@ The knowledge base draws on 16 peer-reviewed and regulatory references. The comp
 
 ### Peer-Reviewed Literature
 
-1. Knights, A.M., Koss, R.S., Papadopoulou, N., Cooper, L.H., & Robinson, L.A. (2015). Setting an ecological baseline for the management of European seas using the ODEMM approach. *ICES Journal of Marine Science*, 72(3). DOI: [10.1093/icesjms/fsv080](https://doi.org/10.1093/icesjms/fsv080)
+1. Knights, A.M., Piet, G.J., Jongbloed, R.H., Tamis, J.E., White, L. et al. (2015). An exposure-effect approach for evaluating ecosystem-wide risks from human activities. *ICES Journal of Marine Science*, 72(3), 1105-1115. DOI: [10.1093/icesjms/fsu245](https://doi.org/10.1093/icesjms/fsu245)
 
-2. Borgwardt, F., Robinson, L., Trauner, D., Teixeira, H., Nogueira, A.J.A. et al. (2019). Exploring variability in environmental impact risk from human activities across aquatic ecosystems. *Journal of Environmental Management*, 247. DOI: [10.1016/j.jenvman.2018.12.011](https://doi.org/10.1016/j.jenvman.2018.12.011)
+2. Borgwardt, F., Robinson, L., Trauner, D., Teixeira, H., Nogueira, A.J.A. et al. (2019). Exploring variability in environmental impact risk from human activities across aquatic ecosystems. *Science of the Total Environment*, 652, 1396-1408. DOI: [10.1016/j.scitotenv.2018.10.339](https://doi.org/10.1016/j.scitotenv.2018.10.339)
 
-3. Korpinen, S., Klancnik, K., Peterlin, M., Nurmi, M., & Laamanen, L. et al. (2021). Combined effects of human pressures on Europe's marine ecosystems. *Frontiers in Marine Science*, 8. DOI: [10.3389/fmars.2021.671872](https://pmc.ncbi.nlm.nih.gov/articles/PMC8116428/)
+3. Korpinen, S., Laamanen, L., Bergstrom, L., Nurmi, M., Andersen, J.H. et al. (2021). Combined effects of human pressures on Europe's marine ecosystems. *Ambio*, 50(7), 1325-1336. DOI: [10.1007/s13280-020-01482-x](https://doi.org/10.1007/s13280-020-01482-x)
 
 4. Halpern, B.S., Frazier, M., Potapenko, J., Casey, K.S., & Koenig, K. et al. (2015). Spatial and temporal changes in cumulative human impacts on the world's ocean. *Nature Communications*, 6, 7615. DOI: [10.1038/ncomms8615](https://www.nature.com/articles/ncomms8615)
 
-5. Knights, A.M., Koss, R.S., & Robinson, L.A. (2013). Quantifying the effects of human pressures on marine ecosystems using the ODEMM framework. *Ecological Applications*, 23(6). DOI: [10.1890/12-0249.1](https://doi.org/10.1890/12-0249.1)
+5. Knights, A.M., Koss, R.S., & Robinson, L.A. (2013). Identifying common pressure pathways from a complex network of human activities to support ecosystem-based management. *Ecological Applications*, 23(4), 755-765. DOI: [10.1890/12-1137.1](https://doi.org/10.1890/12-1137.1)
 
-6. Judd, A.D., Backhaus, T., & Goodsir, F. (2015). An Environmental Risk Framework for Managing the Effects of Human Activities on the Marine Environment. *ICES Journal of Marine Science*, 72(3). DOI: [10.1093/icesjms/fsu232](https://doi.org/10.1093/icesjms/fsu232)
+6. Judd, A.D., Backhaus, T., & Goodsir, F. (2015). An effective set of principles for practical implementation of marine cumulative effects assessment. *Environmental Science & Policy*, 54, 254-262. DOI: [10.1016/j.envsci.2015.07.008](https://doi.org/10.1016/j.envsci.2015.07.008)
 
-7. Stelzenmuller, V., Coll, M., Mazaris, A.D., Giakoumi, S., & Katsanevakis, S. et al. (2018). A risk-based approach to cumulative effect assessments for marine management. *Science of the Total Environment*, 612. DOI: [10.1016/j.scitotenv.2017.06.025](https://doi.org/10.1016/j.scitotenv.2017.06.025)
+7. Stelzenmuller, V., Coll, M., Mazaris, A.D., Giakoumi, S., & Katsanevakis, S. et al. (2018). A risk-based approach to cumulative effect assessments for marine management. *Science of the Total Environment*, 612, 1132-1140. DOI: [10.1016/j.scitotenv.2017.08.289](https://doi.org/10.1016/j.scitotenv.2017.08.289)
 
 ### Regulatory and Assessment Frameworks
 

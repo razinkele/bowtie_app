@@ -116,6 +116,9 @@ server <- function(input, output, session) {
   init_link_risk_module(input, output, session, getCurrentData,
                         currentData, editedData, dataVersion, lang)
 
+  # SCAIRM workbook check (standalone; does not use the bowtie data)
+  if (exists("scairm_module_server")) scairm_module_server("scairm")
+
   feedback_module_server(input, output, session, current_user)
 
   # =============================================================================

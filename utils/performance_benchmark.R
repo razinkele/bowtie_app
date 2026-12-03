@@ -9,7 +9,7 @@
 suppressPackageStartupMessages({
   library(microbenchmark)
   library(profvis)
-  library(pryr)
+  library(lobstr)
   library(memoise)
 })
 
@@ -30,7 +30,7 @@ run_performance_benchmarks <- function(include_regression_tests = TRUE,
   cat("====================================================\n")
 
   # Enhanced memory and system monitoring
-  initial_memory <- pryr::mem_used()
+  initial_memory <- lobstr::mem_used()
   system_info <- list(
     r_version = R.version.string,
     platform = Sys.info()[["sysname"]],
@@ -90,7 +90,7 @@ run_performance_benchmarks <- function(include_regression_tests = TRUE,
 
   # 4. Memory Usage Analysis
   cat("4️⃣ Memory Usage Analysis\n")
-  final_memory <- pryr::mem_used()
+  final_memory <- lobstr::mem_used()
   memory_increase <- final_memory - initial_memory
   cat("📈 Final memory usage:", format(final_memory, units = "Mb"), "\n")
   cat("📊 Memory increase:", format(memory_increase, units = "Mb"), "\n")
@@ -237,7 +237,7 @@ monitor_memory_usage <- function() {
 
   # Function to log memory usage
   log_memory <- function(step_name) {
-    mem_usage <- as.numeric(pryr::mem_used()) / 1024^2  # Convert to MB
+    mem_usage <- as.numeric(lobstr::mem_used()) / 1024^2  # Convert to MB
     memory_log <<- rbind(memory_log, data.frame(
       step = step_name,
       memory_mb = mem_usage,
@@ -284,7 +284,7 @@ if (!interactive()) {
   cat("==================================================================\n\n")
 
   # Install required packages if missing
-  required_packages <- c("microbenchmark", "profvis", "pryr")
+  required_packages <- c("microbenchmark", "profvis", "lobstr")
   missing_packages <- required_packages[!required_packages %in% installed.packages()[,"Package"]]
 
   if (length(missing_packages) > 0) {
