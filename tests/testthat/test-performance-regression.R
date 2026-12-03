@@ -8,8 +8,8 @@ context("Performance Regression Testing")
 
 # Helper function to measure memory usage
 get_memory_usage <- function() {
-  if (requireNamespace("pryr", quietly = TRUE)) {
-    pryr::mem_used()
+  if (requireNamespace("lobstr", quietly = TRUE)) {
+    lobstr::mem_used()
   } else {
     # Fallback method
     gc_info <- gc()
