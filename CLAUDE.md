@@ -482,7 +482,7 @@ Rscript utils/code_quality_check.R         # Code quality validation
 
 ### Framework Versions (Current)
 - **R Version**: 4.4.3+ (recommended)
-- **File Extension Standard**: All R files use the `.R` extension **except `bowtie_bayesian_network.r`** (lowercase, kept for historical reasons). On case-sensitive filesystems (e.g. Linux), `source("bowtie_bayesian_network.R")` would fail — reference the actual lowercase filename or rename the file before deployment.
+- **File Extension Standard**: All R files use the `.R` extension (`bowtie_bayesian_network.R` was renamed from `.r` in December 2026 so it loads on case-sensitive filesystems such as Linux CI and the production server).
 - **Shiny**: 1.8.0+ with Bootstrap 5 support
 - **visNetwork**: 2.1.0+ for interactive diagrams
 - **DT**: 0.24+ for enhanced data tables

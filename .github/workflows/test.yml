@@ -68,11 +68,9 @@ jobs:
       - name: Run tests
         run: |
           known_broken <- c(
-            'test-bayesian-network.R',              # looks for .R, file is .r (Linux is case-sensitive)
             'test-consistency-fixes.R',
             'test-enhanced-themes.R',
             'test-guided-workflow-integration.R',
-            'test-guided-workflow-performance.R',   # helpers defined in test-guided-workflow.R, which runs later on Linux
             'test-guided-workflow-ui.R',
             'test-guided-workflow.R',
             'test-hierarchical-integration.R',

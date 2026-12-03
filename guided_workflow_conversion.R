@@ -53,7 +53,7 @@ convert_to_main_data_format <- function(project_data, reviewed_selections = NULL
     # =========================================================================
     # In bowtie topology, all causes converge on the central problem and all
     # consequences fan out. Row-level pairings from recycling are NOT meaningful
-    # relationships — downstream code (utils.R, bowtie_bayesian_network.r)
+    # relationships — downstream code (utils.R, bowtie_bayesian_network.R)
     # extracts unique values per column for node creation.
     # This approach includes ALL user-selected elements with no truncation.
     # Row count = max of all vector lengths (linear, not exponential).

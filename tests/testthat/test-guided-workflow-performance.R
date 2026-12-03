@@ -24,7 +24,7 @@ test_that("Workflow initialization is fast", {
   # Should complete in under 10ms on average
   mean_time <- mean(result$time) / 1e6  # Convert to milliseconds
   expect_lt(mean_time, 10, 
-           info = paste("Mean initialization time:", round(mean_time, 2), "ms"))
+           label = paste("Mean initialization time:", round(mean_time, 2), "ms"))
 })
 
 test_that("Step validation is performant", {
@@ -42,7 +42,7 @@ test_that("Step validation is performant", {
   
   mean_time <- mean(result$time) / 1e6
   expect_lt(mean_time, 5, 
-           info = paste("Mean validation time:", round(mean_time, 2), "ms"))
+           label = paste("Mean validation time:", round(mean_time, 2), "ms"))
 })
 
 test_that("Data saving is fast", {
@@ -64,7 +64,7 @@ test_that("Data saving is fast", {
   
   mean_time <- mean(result$time) / 1e6
   expect_lt(mean_time, 5, 
-           info = paste("Mean save time:", round(mean_time, 2), "ms"))
+           label = paste("Mean save time:", round(mean_time, 2), "ms"))
 })
 
 test_that("Vocabulary data loads efficiently", {
@@ -77,7 +77,7 @@ test_that("Vocabulary data loads efficiently", {
   
   mean_time <- mean(result$time) / 1e6
   expect_lt(mean_time, 20, 
-           info = paste("Mean vocabulary load time:", round(mean_time, 2), "ms"))
+           label = paste("Mean vocabulary load time:", round(mean_time, 2), "ms"))
 })
 
 # =============================================================================
@@ -119,7 +119,7 @@ test_that("Handles large number of pressures", {
   save_step_data(state, list())
   elapsed <- as.numeric(difftime(Sys.time(), start_time, units = "secs"))
   
-  expect_lt(elapsed, 1, info = "Should handle 100 pressures in under 1 second")
+  expect_lt(elapsed, 1, label = "Should handle 100 pressures in under 1 second")
 })
 
 test_that("Handles very long text inputs", {
@@ -142,7 +142,9 @@ test_that("Handles very long text inputs", {
     updated_state <- save_step_data(state, input)
   })
   
-  expect_true(validation$is_valid)
+  # Names over the length limit are rejected with a message, not a crash
+  expect_false(validation$is_valid)
+  expect_match(validation$message, "too long")
   expect_equal(nchar(updated_state$project_data$project_name), nchar(long_text))
 })
 
@@ -251,7 +253,7 @@ test_that("Memory usage remains reasonable", {
   
   # Should be under 100 KB
   expect_lt(size_kb, 100, 
-           info = paste("State size:", round(size_kb, 2), "KB"))
+           label = paste("State size:", round(size_kb, 2), "KB"))
 })
 
 test_that("No memory leaks during repeated operations", {
@@ -271,7 +273,7 @@ test_that("No memory leaks during repeated operations", {
   # Size should not grow significantly
   size_increase <- as.numeric(final_size - initial_size) / 1024
   expect_lt(size_increase, 10, 
-           info = paste("Size increase:", round(size_increase, 2), "KB"))
+           label = paste("Size increase:", round(size_increase, 2), "KB"))
 })
 
 # =============================================================================
@@ -402,7 +404,7 @@ test_that("Complete workflow executes in reasonable time", {
   
   # Should complete in under 1 second
   expect_lt(elapsed, 1, 
-           info = paste("Complete workflow took:", round(elapsed, 3), "seconds"))
+           label = paste("Complete workflow took:", round(elapsed, 3), "seconds"))
 })
 
 # =============================================================================
