@@ -548,6 +548,32 @@
       }
     });
 
+    // Feedback: persist submitted ids in localStorage so the submitter can see
+    // their items' status across sessions (the server session_id resets each session).
+    Shiny.addCustomMessageHandler('feedback_store_id', function(id) {
+      try {
+        var key = 'bowtie_feedback_ids';
+        var ids = JSON.parse(localStorage.getItem(key) || '[]');
+        if (Array.isArray(ids) && ids.indexOf(id) === -1) {
+          ids.push(id);
+          localStorage.setItem(key, JSON.stringify(ids));
+        }
+        Shiny.setInputValue('feedback_my_ids', ids, {priority: 'event'});
+      } catch (e) {
+        console.error('[Feedback] store id error:', e);
+      }
+    });
+
+    // On (re)connect, hand the server this browser's known feedback ids.
+    $(document).on('shiny:connected', function() {
+      try {
+        var ids = JSON.parse(localStorage.getItem('bowtie_feedback_ids') || '[]');
+        Shiny.setInputValue('feedback_my_ids', ids, {priority: 'event'});
+      } catch (e) {
+        Shiny.setInputValue('feedback_my_ids', [], {priority: 'event'});
+      }
+    });
+
     // Add loading state animations
     $(document).on('shiny:busy', function() {
       document.body.classList.add('shiny-busy-state');

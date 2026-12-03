@@ -115,6 +115,12 @@ The application follows a modular Shiny architecture with separate files for dif
 - Interactive workflow with progress tracking
 - Server-side handlers for all user interactions
 
+### `feedback_storage.R` + `feedback_status_cli.R` (Feedback Status Tracking)
+- Pure-R, Shiny-free storage layer over the per-item JSON files in `data/feedback/`. Loadable standalone under bare `Rscript` (defines its own `%||%`, resolves the app root via `feedback_root()`, namespaced `jsonlite`, no `log_*()`).
+- Functions: `list_feedback(status=NULL)` (flat data.frame, 14-column contract), `read_feedback(id)` (full record incl. `resolution_log`), `update_feedback_status(id, new_status, note, resolved_by, version)` → `list(success, message, record)`. Statuses: `open → in_progress → resolved` (+ `wont_fix`, `duplicate`); valid set in `VALID_FEEDBACK_STATUSES`. Atomic same-dir-temp + checked `file.rename` write; id validated against `FEEDBACK_ID_PATTERN`.
+- `feedback_status_cli.R` is an argv wrapper (note passed via a temp file, never `Rscript -e` interpolation) used by the **`resolve-feedback`** project skill (`.claude/skills/resolve-feedback/`) to triage and mark items.
+- Shiny side (`server_modules/feedback_module.R`): `load_all_feedback()` delegates to `list_feedback()`. The "All Feedback" table + status panel are **viewable by all users**, but **marking is admin-only** (`is_feedback_admin()`), and submitter Email + internal resolution columns are hidden from non-admins. Submitters see a status badge on their own items (ids tracked in browser `localStorage`).
+
 
 ## Data Structure
 

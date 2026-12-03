@@ -1031,11 +1031,22 @@ get_feedback_content <- function() {
                           "Medium" = "medium", "Low" = "low"),
               width = "100%")
           ),
-          column(6, class = "text-end pt-4",
+          column(3,
+            selectInput("filter_feedback_status", "Filter by Status",
+              choices = c("All" = "all", "Open" = "open", "In Progress" = "in_progress",
+                          "Resolved" = "resolved", "Won't Fix" = "wont_fix",
+                          "Duplicate" = "duplicate"),
+              width = "100%")
+          ),
+          column(3, class = "text-end pt-4",
             uiOutput("feedback_summary_stats")
           )
         ),
         DT::DTOutput("feedback_admin_table")
+        ,
+        # Admin status-edit panel (shown when a row is selected; admin-gated server-side)
+        uiOutput("feedback_status_editor"),
+        uiOutput("feedback_admin_status")
       )
     )
   )
