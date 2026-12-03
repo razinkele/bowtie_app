@@ -220,7 +220,12 @@ local_storage_module_server <- function(input, output, session,
   observeEvent(input$local_folder_path, {
     path <- input$local_folder_path
     if (!is.null(path) && nchar(path) > 0 && path != storage_path()) {
-      storage_path(path)
+      # Validate against path traversal before accepting (defense for network deployments)
+      safe_path <- tryCatch(validate_file_path(path), error = function(e) {
+        notify_error(paste("Invalid folder path:", conditionMessage(e)), duration = 5)
+        NULL
+      })
+      if (!is.null(safe_path)) storage_path(safe_path)
     }
   })
   
@@ -733,7 +738,12 @@ local_storage_server <- function(input, output, session, getCurrentData = NULL, 
   observeEvent(input$local_folder_path, {
     path <- input$local_folder_path
     if (!is.null(path) && nchar(path) > 0 && path != storage_path()) {
-      storage_path(path)
+      # Validate against path traversal before accepting (defense for network deployments)
+      safe_path <- tryCatch(validate_file_path(path), error = function(e) {
+        notify_error(paste("Invalid folder path:", conditionMessage(e)), duration = 5)
+        NULL
+      })
+      if (!is.null(safe_path)) storage_path(safe_path)
     }
   })
   

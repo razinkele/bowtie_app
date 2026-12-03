@@ -155,15 +155,19 @@ bayesian_module_server <- function(input, output, session, getCurrentData, lang)
               results <- perform_inference(bn_result$network, evidence, input$queryNodes)
             }
           }, error = function(e) {
-            bowtie_log(paste("BBN inference fallback:", e$message), level = "debug")
+            bowtie_log(paste("BBN inference failed, falling back to heuristic:", e$message), level = "warning")
           })
         }
 
         incProgress(0.2, detail = "Finalizing results...")
 
-        # If BBN inference didn't work, use simplified inference
+        # If BBN inference didn't work, use simplified HEURISTIC inference. These are
+        # generic priors, NOT probabilities fitted to the user's network — flag it so
+        # the result is never mistaken for real Bayesian output.
+        used_heuristic <- FALSE
         if (is.null(results) || length(results) == 0) {
           results <- run_simplified_inference(evidence, input$queryNodes)
+          used_heuristic <- TRUE
         }
 
         # Store results
@@ -174,7 +178,11 @@ bayesian_module_server <- function(input, output, session, getCurrentData, lang)
 
         # Remove loading notification and show success
         removeNotification(id = "inference_loading")
-        notify_success("Inference completed! See results below.", duration = 3)
+        if (isTRUE(used_heuristic)) {
+          notify_warning("Showing heuristic estimates (generic priors), not full Bayesian inference fitted to your network.", duration = 6)
+        } else {
+          notify_success("Inference completed! See results below.", duration = 3)
+        }
 
       }, error = function(e) {
         removeNotification(id = "inference_loading")

@@ -57,12 +57,14 @@ bowtie_visualization_module_server <- function(input, output, session, getCurren
       data$Severity <- get_column_safe(data, "Overall_Severity", default = 3)
     }
 
-    # Calculate or normalize Risk_Level column
+    # Calculate or normalize Risk_Level column. calculate_risk_level() returns the
+    # numeric L*S product (1-25), so it MUST be categorized — assigning the raw score
+    # to Risk_Level made the downstream validity check coerce every point to "Medium".
     if (!"Risk_Level" %in% names(data)) {
-      data$Risk_Level <- calculate_risk_level(data$Likelihood, data$Severity)
+      data$Risk_Level <- classify_risk_product(calculate_risk_level(data$Likelihood, data$Severity))
     } else if (is.numeric(data$Risk_Level)) {
-      # Convert numeric risk level to categorical
-      data$Risk_Level <- calculate_risk_level(data$Risk_Level, 1)  # Treat as score
+      # Numeric Risk_Level is an L*S score, not a category — categorize it
+      data$Risk_Level <- classify_risk_product(data$Risk_Level)
     }
 
     # Validate Risk_Level values - set invalid to "Medium"

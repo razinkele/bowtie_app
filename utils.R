@@ -1360,8 +1360,7 @@ generate_environmental_data_fixed <- function() {
   
   # Calculate Risk_Level based on overall pathway risk
   risk_scores <- sample_data$Overall_Likelihood * sample_data$Overall_Severity
-  sample_data$Risk_Level <- ifelse(risk_scores <= 6, "Low",
-                                  ifelse(risk_scores <= 15, "Medium", "High"))
+  sample_data$Risk_Level <- classify_risk_product(risk_scores)
   
   # Keep legacy columns for backward compatibility
   sample_data$Likelihood <- sample_data$Overall_Likelihood
@@ -1453,6 +1452,8 @@ add_default_columns <- function(data, scenario_type = "") {
     data$Escalation_Factor <- rep_len(scenario_escalations, n_rows)
   }
   
+  # Normalize legacy 'Problem' -> 'Central_Problem' before defaulting (validate_data_columns_detailed accepts either)
+  if (!"Central_Problem" %in% names(data) && "Problem" %in% names(data)) data$Central_Problem <- as.character(data$Problem)
   if (!"Central_Problem" %in% names(data)) data$Central_Problem <- "Environmental Risk"
   
   # Handle Protective_Mitigation - use Protective_Control if available, otherwise create scenario-specific
@@ -1538,8 +1539,7 @@ add_default_columns <- function(data, scenario_type = "") {
   
   if (!"Risk_Level" %in% names(data)) {
     risk_scores <- data$Overall_Likelihood * data$Overall_Severity
-    data$Risk_Level <- ifelse(risk_scores <= 6, "Low",
-                             ifelse(risk_scores <= 15, "Medium", "High"))
+    data$Risk_Level <- classify_risk_product(risk_scores)
   }
 
   # Compatibility columns expected by older callers/tests
@@ -1580,11 +1580,17 @@ CENTRAL_PROBLEM_COLOR <- "#C0392B"   # Dark red for central problem
 PROTECTIVE_COLOR <- if(exists("APP_CONFIG")) APP_CONFIG$THEME$INFO_COLOR else "#3498DB"        # Blue for protective mitigation
 CONSEQUENCE_COLOR <- "#E67E22"       # Dark orange for consequences
 
+# Categorize an L*S risk product (1-25) into Low/Medium/High.
+# Single source of truth for the product cutoffs (also used by get_risk_color below).
+classify_risk_product <- function(score) {
+  ifelse(score <= 6, "Low", ifelse(score <= 15, "Medium", "High"))
+}
+
 # Optimized risk color function - accepts numeric scores or categorical levels
 get_risk_color <- function(risk_level, show_risk_levels = TRUE) {
   if (!show_risk_levels) return("#CCCCCC")
   if (is.numeric(risk_level)) {
-    catg <- ifelse(risk_level <= 6, "Low", ifelse(risk_level <= 15, "Medium", "High"))
+    catg <- classify_risk_product(risk_level)
     return(RISK_COLORS[catg])
   }
   RISK_COLORS[as.character(risk_level)]
@@ -1650,6 +1656,16 @@ create_bowtie_nodes_fixed <- function(hazard_data, selected_problem, node_size, 
     return(paste(lines, collapse = "\n"))
   }
   
+  # SECURITY (stored XSS): node labels render with font multi="html" and tooltips are
+  # HTML, so escape ALL user-supplied text once, here. Escaping the columns (not just the
+  # display strings) keeps filter keys consistent — subsequent `== name` comparisons still
+  # match because both sides are escaped. hazard_data is copy-on-write, so this is local.
+  .xss_cols <- intersect(c("Activity", "Pressure", "Consequence", "Preventive_Control",
+                           "Escalation_Factor", "Protective_Mitigation", "Risk_Level",
+                           "Central_Problem"), names(hazard_data))
+  for (.col in .xss_cols) hazard_data[[.col]] <- htmltools::htmlEscape(as.character(hazard_data[[.col]]))
+  selected_problem <- htmltools::htmlEscape(as.character(selected_problem))
+
   # Pre-calculate unique values for each element
   activities <- unique(hazard_data$Activity[!is.na(hazard_data$Activity) & hazard_data$Activity != ""])
   pressures <- unique(hazard_data$Pressure[!is.na(hazard_data$Pressure) & hazard_data$Pressure != ""])

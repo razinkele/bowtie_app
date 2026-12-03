@@ -119,7 +119,7 @@ server <- function(input, output, session) {
   # SCAIRM workbook check (standalone; does not use the bowtie data)
   if (exists("scairm_module_server")) scairm_module_server("scairm")
 
-  feedback_module_server(input, output, session)
+  feedback_module_server(input, output, session, current_user)
 
   # =============================================================================
   # SESSION CLEANUP HANDLER (v5.4.1 - Enhanced Multi-User Isolation)
@@ -622,6 +622,9 @@ server <- function(input, output, session) {
         colnames(export_df) <- c("Term", "Category", "Status", "Added By",
                                  "Date Added", "Project", "Reviewed By",
                                  "Review Date", "Notes")
+        # Sanitize user-supplied text against spreadsheet formula injection
+        text_cols <- names(export_df)[sapply(export_df, is.character)]
+        for (col in text_cols) export_df[[col]] <- sanitize_excel_text(export_df[[col]])
         openxlsx::write.xlsx(export_df, file)
       } else {
         # Create empty file with headers
@@ -1242,11 +1245,15 @@ server <- function(input, output, session) {
   
   # Render file input with translated text
   output$file_input_ui <- renderUI({
+    # isolate() the language read: re-rendering a fileInput silently clears the user's
+    # selected file, so this must NOT re-render on a language switch. Label reflects the
+    # language at first render (when the upload tab is shown).
+    current_lang <- isolate(lang())
     fileInput("file",
-              label = t("data_upload_option1_label", lang()),
+              label = t("data_upload_option1_label", current_lang),
               accept = c(".xlsx", ".xls"),
-              buttonLabel = t("data_upload_button_label", lang()),
-              placeholder = t("data_upload_placeholder", lang()))
+              buttonLabel = t("data_upload_button_label", current_lang),
+              placeholder = t("data_upload_placeholder", current_lang))
   })
 
   # Render Settings Language Section

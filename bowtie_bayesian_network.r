@@ -664,7 +664,10 @@ bowtie_to_bayesian <- function(bowtie_data, central_problem = NULL,
           }))
           names(sim_data) <- node_names
           state$fitted_bn <- bnlearn::bn.fit(state$dag, sim_data, method = "bayes")
-          bowtie_log("Created fitted Bayesian network", level = "success")
+          # With no observed data the CPTs are fit on uninformative simulated data:
+          # they reflect priors, not the user's network. Surface this rather than
+          # presenting illustrative numbers as data-driven results.
+          bowtie_log("Bayesian network fitted on uninformative priors (no observed data) - results are illustrative, not data-driven", level = "warning")
         }, error = function(e) {
           bowtie_log(paste("Could not fit network:", e$message), level = "warning")
         })

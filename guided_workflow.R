@@ -679,10 +679,13 @@ guided_workflow_server <- function(id, vocabulary_data, lang = reactive({"en"}),
     if (exists(ui_function_name, mode = "function")) {
       ui_function <- get(ui_function_name)
       # Call with session parameter and vocabulary_data for steps that need it
+      # isolate() lang so a language switch does NOT re-render the step and wipe
+      # in-progress inputs; the step picks up the current language on step navigation.
+      current_lang <- isolate(lang())
       if (step_num %in% c(3, 4, 5, 6, 8)) {
-        ui_function(vocabulary_data = vocabulary_data, session = session, current_lang = lang())
+        ui_function(vocabulary_data = vocabulary_data, session = session, current_lang = current_lang)
       } else {
-        ui_function(session = session, current_lang = lang())
+        ui_function(session = session, current_lang = current_lang)
       }
     } else {
       div(class = "alert alert-danger",
