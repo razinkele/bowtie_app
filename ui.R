@@ -520,8 +520,11 @@ ui <- dashboardPage(
                 $(document).on('change', 'input[name=\"storage_mode\"]', function() {
                   Shiny.setInputValue('storage_mode', this.value);
                 });
-                $(document).ready(function() {
-                  Shiny.setInputValue('storage_mode', 'browser');
+                // Send the initial choice once Shiny is connected; on
+                // document.ready Shiny.setInputValue does not exist yet.
+                $(document).on('shiny:connected', function() {
+                  var checked = $('input[name=\"storage_mode\"]:checked').val();
+                  Shiny.setInputValue('storage_mode', checked || 'browser');
                 });
               ")),
 
