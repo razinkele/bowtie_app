@@ -80,3 +80,8 @@ _ul-*
 # testthat run artifacts (CheckReporter / snapshot problems)
 tests/testthat/_problems/
 tests/testthat/testthat-problems.rds
+
+# covr output (tests/coverage_runner.R)
+tests/coverage.xml
+tests/coverage_report.html
+tests/lib/

@@ -55,14 +55,27 @@ for (f in source_files) {
   cat("  -", f, "\n")
 }
 
-# Define test files
-test_files <- list.files(
-  "tests/testthat",
-  pattern = "^test-.*\\.R$",
-  full.names = TRUE
-)
+# The measured files call log_debug()/bowtie_log() and use constants when they
+# load, so load configuration, logging and helpers first. global.R is not
+# sourced: it would load the measured files too, outside covr's tracing.
+for (f in c("config.R", "constants.R", "config/logging.R",
+            "helpers/error_handling.R", "helpers/security_helpers.R")) {
+  if (file.exists(f)) sys.source(f, envir = globalenv())
+}
 
-cat("\nUsing", length(test_files), "test files\n\n")
+# covr sources each test file into its tracing environment. Instead of
+# sourcing test files one by one (no helpers, and a top-level error in one
+# file would abort the whole run), use a single driver that runs the testthat
+# suite as CI does, with the tracing environment as the parent of each test
+# file's environment so the tests call the traced functions.
+n_tests <- length(list.files("tests/testthat", pattern = "^test-.*\\.R$"))
+driver <- tempfile("coverage_driver_", fileext = ".R")
+writeLines(c(
+  "testthat::test_dir('tests/testthat', env = environment(),",
+  "  reporter = testthat::CheckReporter$new(), stop_on_failure = FALSE)"
+), driver)
+
+cat("\nRunning", n_tests, "test files through testthat\n\n")
 
 # Run coverage analysis
 cat("Running coverage analysis (this may take a few minutes)...\n\n")
@@ -70,7 +83,7 @@ cat("Running coverage analysis (this may take a few minutes)...\n\n")
 coverage <- tryCatch({
   covr::file_coverage(
     source_files = source_files,
-    test_files = test_files
+    test_files = driver
   )
 }, error = function(e) {
   cat("Error running coverage:", e$message, "\n")
