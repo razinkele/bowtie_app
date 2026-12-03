@@ -25,28 +25,42 @@ jobs:
           r-version: '4.4.3'
           use-public-rspm: true
 
-      - name: Cache R packages
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.R_LIBS_USER }}
-          key: ${{ runner.os }}-r-${{ hashFiles('**/DESCRIPTION') }}
-          restore-keys: |
-            ${{ runner.os }}-r-
-
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libcurl4-openssl-dev libxml2-dev libssl-dev
-
+      # pak installs binary packages from Posit Package Manager and the
+      # system libraries they need (e.g. libuv for fs), and caches the library.
+      # The list mirrors the packages global.R loads, plus test-only tools.
       - name: Install R dependencies
-        run: |
-          install.packages(c(
-            'testthat', 'covr',
-            'shiny', 'DT', 'dplyr', 'readxl', 'openxlsx',
-            'jsonlite', 'ggplot2', 'plotly', 'visNetwork',
-            'bslib', 'shinyWidgets'
-          ), repos = 'https://cloud.r-project.org')
-        shell: Rscript {0}
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::testthat
+            any::covr
+            any::shiny
+            any::bslib
+            any::DT
+            any::readxl
+            any::openxlsx
+            any::ggplot2
+            any::plotly
+            any::dplyr
+            any::tidyr
+            any::visNetwork
+            any::shinycssloaders
+            any::colourpicker
+            any::htmlwidgets
+            any::shinyjs
+            any::bs4Dash
+            any::shinyWidgets
+            any::fresh
+            any::shinyFiles
+            any::jsonlite
+            any::digest
+            any::bnlearn
+            any::gRain
+            any::gRbase
+            any::igraph
+            any::DiagrammeR
+            any::microbenchmark
+            any::lobstr
 
       - name: Run tests
         run: |
