@@ -16,9 +16,15 @@ if (length(a) < 2) {
 }
 source("feedback_storage.R")
 
-note <- if (length(a) >= 3 && nzchar(a[3]) && file.exists(a[3])) {
-  paste(readLines(a[3], warn = FALSE), collapse = "\n")
-} else ""
+note <- ""
+if (length(a) >= 3 && nzchar(a[3])) {
+  # A mistyped path must not turn into a silent empty resolution note.
+  if (!file.exists(a[3])) stop("note file not found: ", a[3])
+  note <- paste(readLines(a[3], warn = FALSE), collapse = "\n")
+}
+if (a[2] %in% TERMINAL_FEEDBACK_STATUSES && !nzchar(trimws(note))) {
+  stop("status '", a[2], "' needs a resolution note (pass a note file)")
+}
 resolved_by <- if (length(a) >= 4 && nzchar(a[4])) a[4] else "skill"
 
 res <- update_feedback_status(a[1], a[2], note = note, resolved_by = resolved_by)

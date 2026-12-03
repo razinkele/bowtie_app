@@ -296,3 +296,68 @@ test_that("feedback_status_cli.R updates status from argv + note file", {
   expect_identical(rec$status, "resolved")
   expect_true(grepl("hash", rec$resolution_note))
 })
+
+# ---- CodeRabbit review fixes (PR #15) ---------------------------------------
+
+test_that("list_feedback survives multi-element fields (no recycling, no abort)", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  write_fb(dir, "FB-20260324-154354-6373", list(subject = c("a", "b")))
+  write_fb(dir, "FB-20260324-154355-6374",
+           list(subject = c("a", "b"), description = c("x", "y", "z")))
+  write_fb(dir, "FB-20260324-154356-6375")
+  df <- list_feedback(feedback_dir = dir)
+  expect_equal(nrow(df), 3)                       # one row per file, never recycled
+  expect_equal(sum(df$Subject == ""), 2L)         # non-scalar values blanked
+  expect_true("Test subject" %in% df$Subject)
+})
+
+test_that("recent_feedback_for filters to this browser BEFORE taking the newest n", {
+  dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  mine <- write_fb(dir, "FB-20260301-000000-0001", list(timestamp = "2026-03-01 00:00:00"))
+  for (i in 1:12) {
+    write_fb(dir, sprintf("FB-20260324-0000%02d-%04d", i, i),
+             list(timestamp = sprintf("2026-03-24 00:00:%02d", i), session_id = "zzzz9999"))
+  }
+  got <- recent_feedback_for(my_ids = mine, session_id = "none", feedback_dir = dir)
+  expect_equal(length(got), 1L)
+  expect_identical(got[[1]]$id, mine)
+  # falls back to session id when no stored ids; newest first; capped at n
+  got2 <- recent_feedback_for(my_ids = NULL, session_id = "zzzz9999", n = 10, feedback_dir = dir)
+  expect_equal(length(got2), 10L)
+  expect_identical(got2[[1]]$id, "FB-20260324-000012-0012")
+})
+
+run_cli_in_tmp <- function(args) {
+  root <- find_app_root()
+  tmp_root <- tempfile(pattern = "cli_root_"); dir.create(tmp_root)
+  file.create(file.path(tmp_root, "global.R"), file.path(tmp_root, "app.R"))
+  file.copy(file.path(root, "feedback_storage.R"), file.path(tmp_root, "feedback_storage.R"))
+  file.copy(file.path(root, "feedback_status_cli.R"), file.path(tmp_root, "feedback_status_cli.R"))
+  fb_dir <- file.path(tmp_root, "data", "feedback"); dir.create(fb_dir, recursive = TRUE)
+  write_fb(fb_dir, "FB-20260324-154354-6373")
+  old_wd <- setwd(tmp_root); on.exit(setwd(old_wd))
+  out <- suppressWarnings(system2("Rscript", args = c("feedback_status_cli.R", args),
+                                  stdout = TRUE, stderr = TRUE))
+  list(status = attr(out, "status") %||% 0L, out = out, fb_dir = fb_dir, root = tmp_root)
+}
+
+test_that("CLI fails (and writes nothing) when the note file does not exist", {
+  r <- run_cli_in_tmp(c("FB-20260324-154354-6373", "resolved", "no_such_note.txt", "skill"))
+  on.exit(unlink(r$root, recursive = TRUE))
+  expect_true(r$status != 0L)
+  expect_identical(read_feedback("FB-20260324-154354-6373", feedback_dir = r$fb_dir)$status, "open")
+})
+
+test_that("CLI refuses a terminal status without a resolution note", {
+  r <- run_cli_in_tmp(c("FB-20260324-154354-6373", "resolved"))
+  on.exit(unlink(r$root, recursive = TRUE))
+  expect_true(r$status != 0L)
+  expect_identical(read_feedback("FB-20260324-154354-6373", feedback_dir = r$fb_dir)$status, "open")
+})
+
+test_that("CLI still allows a non-terminal status without a note", {
+  r <- run_cli_in_tmp(c("FB-20260324-154354-6373", "in_progress"))
+  on.exit(unlink(r$root, recursive = TRUE))
+  expect_equal(r$status, 0L)
+  expect_identical(read_feedback("FB-20260324-154354-6373", feedback_dir = r$fb_dir)$status, "in_progress")
+})

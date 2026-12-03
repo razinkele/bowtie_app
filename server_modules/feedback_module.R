@@ -80,29 +80,19 @@ feedback_module_server <- function(input, output, session, current_user = NULL) 
   # Show recent submissions from this session
   output$recent_feedback_list <- renderUI({
     input$submit_feedback  # re-trigger on new submission
+    feedback_data()        # re-trigger after a status update or Refresh (badges)
 
-    files <- list.files(feedback_dir, pattern = "\\.json$", full.names = TRUE)
-    if (length(files) == 0) {
+    # This browser's items (localStorage ids, or the session id on a first
+    # visit), filtered BEFORE the 10-item cap.
+    records <- recent_feedback_for(my_ids = input$feedback_my_ids,
+                                   session_id = substr(session$token, 1, 8),
+                                   n = 10L, feedback_dir = feedback_dir)
+    if (length(records) == 0) {
       return(tags$p(class = "text-muted", "No feedback submitted yet."))
     }
 
-    # Sort by modification time, most recent first, show last 10
-    file_info <- file.info(files)
-    files <- files[order(file_info$mtime, decreasing = TRUE)]
-    files <- head(files, 10)
-
-    items <- lapply(files, function(f) {
+    items <- lapply(records, function(fb) {
       tryCatch({
-        fb <- jsonlite::fromJSON(readLines(f, warn = FALSE))
-        # Show items this browser submitted (localStorage ids), falling back to the
-        # current session's id for the very first visit before any id is stored.
-        my_ids <- input$feedback_my_ids
-        is_mine <- if (!is.null(my_ids) && length(my_ids) > 0) {
-          !is.null(fb$id) && fb$id %in% my_ids
-        } else {
-          !is.null(fb$session_id) && fb$session_id == substr(session$token, 1, 8)
-        }
-        if (!isTRUE(is_mine)) return(NULL)
         type_badge <- switch(fb$type,
           "bug" = tags$span(class = "badge bg-danger", "Bug"),
           "suggestion" = tags$span(class = "badge bg-info", "Suggestion"),

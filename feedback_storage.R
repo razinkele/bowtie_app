@@ -49,6 +49,11 @@ feedback_dir_default <- function() file.path(feedback_root(), "data", "feedback"
   s
 }
 
+# Coerce a JSON field to one string: NULL, NA, empty or multi-element -> "".
+.scalar <- function(x) {
+  if (is.null(x) || length(x) != 1 || is.na(x)) "" else as.character(x)
+}
+
 # Read one full record (incl resolution_log). Returns NULL if id is malformed,
 # the file is missing, or the JSON is unparseable. Status is normalized.
 read_feedback <- function(id, feedback_dir = feedback_dir_default()) {
@@ -90,23 +95,26 @@ list_feedback <- function(status = NULL, feedback_dir = feedback_dir_default()) 
     if (is.null(rec) || !is.list(rec)) { skipped <<- skipped + 1L; return(NULL) }
     # NOTE: column order/count MUST match FEEDBACK_COLUMNS (the Task 3 column-
     # contract test asserts names(df) == the same list, catching any drift).
-    data.frame(
-      ID = rec$id %||% "",
-      Timestamp = rec$timestamp %||% "",
-      Type = rec$type %||% "",
-      Area = rec$area %||% "",
-      Priority = rec$priority %||% "",
+    # Every field goes through .scalar(): a hand-edited array value (e.g.
+    # "subject": ["a","b"]) would otherwise recycle into extra rows or abort
+    # data.frame() with "differing number of rows".
+    tryCatch(data.frame(
+      ID = .scalar(rec$id),
+      Timestamp = .scalar(rec$timestamp),
+      Type = .scalar(rec$type),
+      Area = .scalar(rec$area),
+      Priority = .scalar(rec$priority),
       Status = .normalize_status(rec$status),
-      Subject = rec$subject %||% "",
-      Description = rec$description %||% "",
-      Email = rec$email %||% "",
-      Version = rec$app_version %||% "",
-      Resolution_Note = rec$resolution_note %||% "",
-      Resolved_By = rec$resolved_by %||% "",
-      Resolved_At = rec$resolved_at %||% "",
-      Resolved_Version = rec$resolved_version %||% "",
+      Subject = .scalar(rec$subject),
+      Description = .scalar(rec$description),
+      Email = .scalar(rec$email),
+      Version = .scalar(rec$app_version),
+      Resolution_Note = .scalar(rec$resolution_note),
+      Resolved_By = .scalar(rec$resolved_by),
+      Resolved_At = .scalar(rec$resolved_at),
+      Resolved_Version = .scalar(rec$resolved_version),
       stringsAsFactors = FALSE
-    )
+    ), error = function(e) { skipped <<- skipped + 1L; NULL })
   })
   rows <- Filter(Negate(is.null), rows)
   df <- if (length(rows) == 0) .empty_feedback_df() else do.call(rbind, rows)
@@ -196,4 +204,32 @@ update_feedback_status <- function(id, new_status, note = "", resolved_by = "",
   list(success = TRUE,
        message = paste0("Status updated to '", new_status, "'."),
        record = rec)
+}
+
+# The newest `n` records submitted from this browser: matched on the stored ids
+# (localStorage) or, when none are stored yet, on the session id. Filtering
+# happens BEFORE the cap, so newer records from other browsers cannot push this
+# browser's submissions out of the list. Returns a list of parsed records.
+recent_feedback_for <- function(my_ids = NULL, session_id = NULL, n = 10L,
+                                feedback_dir = feedback_dir_default()) {
+  if (!dir.exists(feedback_dir)) return(list())
+  files <- list.files(feedback_dir, pattern = "\\.json$", full.names = TRUE)
+  if (length(files) == 0) return(list())
+  files <- files[order(file.info(files)$mtime, decreasing = TRUE)]
+  use_ids <- !is.null(my_ids) && length(my_ids) > 0
+  out <- list()
+  for (f in files) {
+    rec <- tryCatch(jsonlite::fromJSON(readLines(f, warn = FALSE)),
+                    error = function(e) NULL)
+    if (is.null(rec) || !is.list(rec)) next
+    mine <- if (use_ids) {
+      .scalar(rec$id) %in% my_ids
+    } else {
+      !is.null(session_id) && nzchar(.scalar(rec$session_id)) &&
+        identical(.scalar(rec$session_id), session_id)
+    }
+    if (isTRUE(mine) && nzchar(.scalar(rec$id))) out[[length(out) + 1L]] <- rec
+    if (length(out) >= n) break
+  }
+  out
 }

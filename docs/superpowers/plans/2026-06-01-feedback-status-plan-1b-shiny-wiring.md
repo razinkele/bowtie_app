@@ -589,7 +589,7 @@ As admin, select an item. In a separate terminal, change its status on disk: wri
 
 - [ ] **Step 7: Non-admin cannot edit**
 
-Log in as a non-admin (or default user). Expected: no "All Feedback" table, no status-edit panel; the submit form + sidebar still work. (Server-side `req(is_feedback_admin())` + `if (!is_feedback_admin()) return()` enforce this even if the UI is bypassed.)
+Log in as a non-admin (or default user). Expected: the "All Feedback" table is visible but redacted (no Email or resolution columns, no CSV data) and selecting a row shows the read-only status panel ("Only admins can change status") instead of the edit controls; the submit form + sidebar still work. (Server-side `is_feedback_admin()` checks keep email, resolution details, CSV export and status updates protected even if the UI is bypassed.)
 
 - [ ] **Step 8: Full suite still green (no regressions)**
 
