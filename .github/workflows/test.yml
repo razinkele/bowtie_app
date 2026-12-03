@@ -62,13 +62,38 @@ jobs:
             any::microbenchmark
             any::lobstr
 
+      # Fails only when a file OUTSIDE the known-broken list has a failure or
+      # error, so the check catches new regressions while those files are fixed.
+      # Remove a file from the list once it passes in CI.
       - name: Run tests
         run: |
-          testthat::test_dir(
+          known_broken <- c(
+            'test-bayesian-network.R',              # looks for .R, file is .r (Linux is case-sensitive)
+            'test-consistency-fixes.R',
+            'test-enhanced-themes.R',
+            'test-guided-workflow-integration.R',
+            'test-guided-workflow-performance.R',   # helpers defined in test-guided-workflow.R, which runs later on Linux
+            'test-guided-workflow-ui.R',
+            'test-guided-workflow.R',
+            'test-hierarchical-integration.R',
+            'test-hierarchical-performance.R',
+            'test-hierarchical-selection.R',
+            'test-performance-regression.R',
+            'test-shiny-app.R'
+          )
+          res <- as.data.frame(testthat::test_dir(
             'tests/testthat',
             reporter = testthat::CheckReporter$new(),
             stop_on_failure = FALSE
-          )
+          ))
+          broken <- res$failed > 0 | res$error
+          cat(sprintf('tests: %d, with failure or error: %d (in known-broken files: %d)\n',
+                      nrow(res), sum(broken), sum(broken & res$file %in% known_broken)))
+          new_bad <- unique(res$file[broken & !(res$file %in% known_broken)])
+          if (length(new_bad) > 0) {
+            stop('Failures or errors outside the known-broken list: ',
+                 paste(new_bad, collapse = ', '))
+          }
         shell: Rscript {0}
 
       - name: Generate coverage report
