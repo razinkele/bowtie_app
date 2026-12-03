@@ -76,3 +76,7 @@ docs/archive/phase-notes/
 *.backup_*
 # Unknown sync artifacts
 _ul-*
+
+# testthat run artifacts (CheckReporter / snapshot problems)
+tests/testthat/_problems/
+tests/testthat/testthat-problems.rds
