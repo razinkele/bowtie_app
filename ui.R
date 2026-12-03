@@ -166,6 +166,12 @@ ui <- dashboardPage(
         icon = icon("brain")
       ),
 
+      menuItem(
+        text = "SCAIRM Workbook Check",
+        tabName = "scairm",
+        icon = icon("water")
+      ),
+
       # Resources
       sidebarHeader("RESOURCES"),
 
@@ -893,6 +899,13 @@ ui <- dashboardPage(
       tabItem(
         tabName = "link_risk",
         get_link_risk_tab_content()
+      ),
+
+      # SCAIRM WORKBOOK CHECK TAB (server_modules/scairm_module.R)
+      tabItem(
+        tabName = "scairm",
+        if (exists("scairm_module_ui")) scairm_module_ui("scairm")
+        else p("The SCAIRM workbook check is unavailable (module failed to load).")
       ),
 
       # VOCABULARY TAB
