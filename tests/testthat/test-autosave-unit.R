@@ -78,7 +78,7 @@ test_that("compute_state_hash produces consistent hashes for same state", {
   hash2 <- digest::digest(json2, algo = "md5")
 
   expect_equal(hash1, hash2,
-              "Identical states should produce identical hashes")
+              info = "Identical states should produce identical hashes")
   expect_true(nchar(hash1) == 32,
               "MD5 hash should be 32 characters")
 })

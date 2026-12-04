@@ -13,13 +13,19 @@ if (file.exists("tests/fixtures/realistic_test_data.R")) {
   source("fixtures/realistic_test_data.R")
 }
 
+# These tests source app files by bare name; they resolve from the app root
+# (testthat runs each file from tests/testthat).
+
 test_that("guided workflow modules load correctly", {
-  expect_silent(suppressWarnings(suppressMessages(source("guided_workflow.R"))))
+  withr::local_dir(app_root)
+  # guided_workflow.R logs while it loads, so check for errors, not silence
+  expect_no_error(suppressWarnings(suppressMessages(source("guided_workflow.R"))))
   expect_silent(suppressWarnings(suppressMessages(source("vocabulary.R"))))
 })
 
 test_that("vocabulary data is properly integrated into guided workflow", {
   # Load the modules
+  withr::local_dir(app_root)
   source("vocabulary.R")
   source("guided_workflow.R")
 
@@ -40,7 +46,9 @@ test_that("vocabulary data is properly integrated into guided workflow", {
 
     # Convert to character to check content
     ui_html <- as.character(ui_step4)
-    expect_true(grepl("preventive_control_search", ui_html))
+    # Step 4 picks controls with group/item selectors (the search box is gone)
+    expect_true(grepl("preventive_control_group", ui_html))
+    expect_true(grepl("preventive_control_item", ui_html))
     expect_true(grepl("add_preventive_control", ui_html))
 
     # Cleanup
@@ -49,6 +57,7 @@ test_that("vocabulary data is properly integrated into guided workflow", {
 })
 
 test_that("step UI functions accept vocabulary parameter correctly", {
+  withr::local_dir(app_root)
   source("guided_workflow.R")
 
   test_vocab <- create_realistic_test_vocabulary()
@@ -90,6 +99,7 @@ test_that("selectizeInput choices are properly populated", {
 })
 
 test_that("guided workflow server function handles controls data", {
+  withr::local_dir(app_root)
   source("guided_workflow.R")
 
   expect_true(exists("guided_workflow_server"))

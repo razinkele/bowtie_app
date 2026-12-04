@@ -54,9 +54,9 @@ test_that("Complete workflow: Select activities hierarchically", {
     }
 
     expect_equal(length(selected_activities), 1,
-                "Should have 1 selected activity")
+                info = "Should have 1 selected activity")
     expect_equal(selected_activities[1], selected_item,
-                "Selected activity should match")
+                info = "Selected activity should match")
   }
 })
 
@@ -122,11 +122,11 @@ test_that("Complete workflow: Add custom entries and review", {
 
   # Verify all custom entries are present
   expect_equal(length(custom_list$activities), 1,
-              "Should have 1 custom activity")
+              info = "Should have 1 custom activity")
   expect_equal(length(custom_list$pressures), 1,
-              "Should have 1 custom pressure")
+              info = "Should have 1 custom pressure")
   expect_equal(length(custom_list$preventive_controls), 1,
-              "Should have 1 custom preventive control")
+              info = "Should have 1 custom preventive control")
 
   # Generate review table
   total_custom <- sum(
@@ -137,7 +137,7 @@ test_that("Complete workflow: Add custom entries and review", {
     length(custom_list$protective_controls)
   )
 
-  expect_equal(total_custom, 3, "Should have 3 total custom entries")
+  expect_equal(total_custom, 3, info = "Should have 3 total custom entries")
 })
 
 test_that("Complete workflow: Mix vocabulary and custom entries", {
@@ -164,9 +164,9 @@ test_that("Complete workflow: Mix vocabulary and custom entries", {
 
   # Verify mixed selection
   expect_equal(length(selected_items$activities), 2,
-              "Should have 2 total activities (1 vocab + 1 custom)")
+              info = "Should have 2 total activities (1 vocab + 1 custom)")
   expect_equal(length(selected_items$custom_activities), 1,
-              "Should have 1 custom activity tracked")
+              info = "Should have 1 custom activity tracked")
 })
 
 # =============================================================================
@@ -207,13 +207,13 @@ test_that("Custom entries persist when navigating between steps", {
   # Verify all custom entries persisted
   expect_equal(state_back_to_3$project_data$custom_entries$activities,
               c("Custom Activity 1"),
-              "Activities should persist when navigating back")
+              info = "Activities should persist when navigating back")
   expect_equal(state_back_to_3$project_data$custom_entries$preventive_controls,
               c("Custom Control 1"),
-              "Controls added in later steps should persist")
+              info = "Controls added in later steps should persist")
   expect_equal(state_back_to_3$project_data$custom_entries$consequences,
               c("Custom Consequence 1"),
-              "Consequences added in later steps should persist")
+              info = "Consequences added in later steps should persist")
 })
 
 test_that("Hierarchical selections persist across step navigation", {
@@ -371,11 +371,11 @@ test_that("Workflow state with custom entries can be saved", {
 
   # Verify saved state contains all data
   expect_equal(saved_state$current_step, 9,
-              "Current step should be saved")
+              info = "Current step should be saved")
   expect_equal(length(saved_state$project_data$activities), 2,
-              "All activities should be saved")
+              info = "All activities should be saved")
   expect_equal(length(saved_state$project_data$custom_entries$activities), 1,
-              "Custom entries should be saved separately")
+              info = "Custom entries should be saved separately")
 })
 
 test_that("Workflow state can be loaded and restored", {
@@ -399,13 +399,13 @@ test_that("Workflow state can be loaded and restored", {
 
   # Verify loaded state matches saved state
   expect_equal(loaded_state$current_step, saved_state$current_step,
-              "Current step should match")
+              info = "Current step should match")
   expect_equal(loaded_state$project_data$activities,
               saved_state$project_data$activities,
-              "Activities should match")
+              info = "Activities should match")
   expect_equal(loaded_state$project_data$custom_entries$activities,
               saved_state$project_data$custom_entries$activities,
-              "Custom entries should match")
+              info = "Custom entries should match")
 })
 
 test_that("Export data includes custom entries metadata", {
@@ -430,7 +430,7 @@ test_that("Export data includes custom entries metadata", {
   expect_true(!is.null(export_data$metadata$custom_entries),
              "Export should include custom entries metadata")
   expect_equal(export_data$metadata$custom_entries$total_count, 2,
-              "Should track total custom entry count")
+              info = "Should track total custom entry count")
 })
 
 # =============================================================================
@@ -473,7 +473,7 @@ test_that("User can complete workflow using only vocabulary items", {
   )
 
   expect_equal(total_custom, 0,
-              "Should have no custom entries when using only vocabulary")
+              info = "Should have no custom entries when using only vocabulary")
 })
 
 test_that("User can complete workflow using only custom entries", {
@@ -495,10 +495,10 @@ test_that("User can complete workflow using only custom entries", {
   # Verify all entries are custom
   expect_equal(length(workflow$activities),
               length(workflow$custom_entries$activities),
-              "All activities should be custom")
+              info = "All activities should be custom")
   expect_equal(length(workflow$pressures),
               length(workflow$custom_entries$pressures),
-              "All pressures should be custom")
+              info = "All pressures should be custom")
 })
 
 test_that("User can mix vocabulary and custom entries seamlessly", {
@@ -526,9 +526,9 @@ test_that("User can mix vocabulary and custom entries seamlessly", {
 
   # Verify mixed content
   expect_equal(length(workflow$activities), 2,
-              "Should have 2 total activities")
+              info = "Should have 2 total activities")
   expect_equal(length(workflow$custom_entries$activities), 1,
-              "Should have 1 custom activity")
+              info = "Should have 1 custom activity")
   expect_true(all(workflow$custom_entries$activities %in% workflow$activities),
              "All custom entries should be in activities list")
 })
@@ -599,11 +599,11 @@ test_that("Workflow state can be reset", {
 
   # Verify reset
   expect_equal(reset_state$current_step, 1,
-              "Should reset to step 1")
+              info = "Should reset to step 1")
   expect_equal(length(reset_state$project_data$activities), 0,
-              "Should clear all activities")
+              info = "Should clear all activities")
   expect_equal(length(reset_state$project_data$custom_entries$activities), 0,
-              "Should clear all custom entries")
+              info = "Should clear all custom entries")
 })
 
 # =============================================================================

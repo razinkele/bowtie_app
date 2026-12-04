@@ -68,7 +68,7 @@ test_that("Individual vocabulary type loading is performant", {
 
   activities_result <- benchmark_operation(
     operation = function() {
-      read_hierarchical_data("CAUSES.xlsx", sheet_name = "Activities")
+      read_hierarchical_data(file.path(app_root, "CAUSES.xlsx"), sheet_name = "Activities")
     },
     description = "Load Activities",
     max_time_seconds = 1.0
@@ -76,7 +76,7 @@ test_that("Individual vocabulary type loading is performant", {
 
   pressures_result <- benchmark_operation(
     operation = function() {
-      read_hierarchical_data("CAUSES.xlsx", sheet_name = "Pressures")
+      read_hierarchical_data(file.path(app_root, "CAUSES.xlsx"), sheet_name = "Pressures")
     },
     description = "Load Pressures",
     max_time_seconds = 1.0
@@ -84,7 +84,7 @@ test_that("Individual vocabulary type loading is performant", {
 
   controls_result <- benchmark_operation(
     operation = function() {
-      read_hierarchical_data("CONTROLS.xlsx")
+      read_hierarchical_data(file.path(app_root, "CONTROLS.xlsx"))
     },
     description = "Load Controls",
     max_time_seconds = 1.0
@@ -92,7 +92,7 @@ test_that("Individual vocabulary type loading is performant", {
 
   consequences_result <- benchmark_operation(
     operation = function() {
-      read_hierarchical_data("CONSEQUENCES.xlsx")
+      read_hierarchical_data(file.path(app_root, "CONSEQUENCES.xlsx"))
     },
     description = "Load Consequences",
     max_time_seconds = 1.0
@@ -363,7 +363,7 @@ test_that("Custom entries review table generation is performant", {
   expect_true(result$passed,
              "Review table generation should be under 0.5 seconds")
   expect_equal(nrow(result$result), 250,
-              "Should generate table with all entries")
+              info = "Should generate table with all entries")
 })
 
 # =============================================================================

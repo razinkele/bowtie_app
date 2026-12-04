@@ -383,7 +383,7 @@ test_that("Item selection from hierarchy works correctly", {
       if (nrow(children) > 0) {
         item_name <- children$name[1]
         result <- get_selected_item(group_id, item_name, vocab$activities)
-        expect_equal(result, item_name, "Should return correct item name")
+        expect_equal(result, item_name, info = "Should return correct item name")
       }
     }
   }
@@ -442,10 +442,10 @@ test_that("Custom entries persist across workflow steps", {
   # Custom entries should persist
   expect_equal(step7_state$project_data$custom_entries$activities,
               initial_state$project_data$custom_entries$activities,
-              "Custom activities should persist across steps")
+              info = "Custom activities should persist across steps")
   expect_equal(step7_state$project_data$custom_entries$pressures,
               initial_state$project_data$custom_entries$pressures,
-              "Custom pressures should persist across steps")
+              info = "Custom pressures should persist across steps")
 })
 
 test_that("Custom entries review table generates correct data", {

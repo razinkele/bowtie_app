@@ -174,7 +174,9 @@ test_that("Consistency fixes don't impact performance", {
   skip_if_not_installed("microbenchmark")
   library(microbenchmark)
 
-  global_file <- "../../global.R"
+  # global.R sources its modules by relative path
+  withr::local_dir(app_root)
+  global_file <- "global.R"
   if (!file.exists(global_file)) {
     skip("global.R not found")
   }
@@ -190,8 +192,10 @@ test_that("Consistency fixes don't impact performance", {
 
 # Integration test
 test_that("All modules load successfully after fixes", {
-  # Test that we can source all main files without errors
-  expect_silent(source("global.R"))
+  # Test that we can source all main files without errors (global.R logs
+  # while it loads, so check for errors rather than silence)
+  withr::local_dir(app_root)
+  expect_no_error(source("global.R"))
 
   # Test that key objects are available
   expect_true(exists("vocabulary_data"), "vocabulary_data should be loaded")

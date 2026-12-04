@@ -4,6 +4,11 @@
 library(testthat)
 library(shiny)
 
+# These tests source app files by bare name, and app.R/global.R source their
+# modules by relative path: run this file from the app root. testthat
+# restores the directory when the file finishes.
+withr::local_dir(app_root)
+
 # Mock Shiny testing functions
 create_test_session <- function() {
   # Create a mock session for testing

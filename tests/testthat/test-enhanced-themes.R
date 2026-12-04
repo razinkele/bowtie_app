@@ -7,7 +7,9 @@ library(bslib)
 
 # Test theme choices availability
 test_that("Enhanced theme choices are properly defined", {
-  # Source the app to get theme choices
+  # Source the app to get theme choices (app.R loads global.R, which sources
+  # its modules by relative path)
+  withr::local_dir(app_root)
   source(file.path(app_root, "app.R"), local = TRUE)
   
   # Check that theme choices include all new themes
