@@ -85,25 +85,19 @@ Expected behavior:
 
 ## Configuration
 
-The repository uses `.coderabbit.yaml` for configuration:
+The repository's `.coderabbit.yaml` sets only the review style:
 
 ```yaml
-# Review level: comprehensive
-# Focus areas: Shiny reactivity, error handling, security, performance
-# Auto-fix: Enabled for style and formatting
-# Coverage threshold: 80%
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+reviews:
+  profile: assertive
 ```
 
-### Key Settings
+`assertive` is CodeRabbit's most thorough review style. Every other setting uses CodeRabbit's defaults.
 
-| Setting | Value | Description |
-|---------|-------|-------------|
-| **Review Level** | Comprehensive | Deep analysis of all changes |
-| **Auto-fix** | Enabled | Suggests automatic fixes |
-| **Coverage Threshold** | 80% | Minimum test coverage |
-| **Max Function Length** | 300 lines | Complexity limit |
-| **Max Complexity** | 15 | Cyclomatic complexity |
-| **Block on Critical** | Yes | Prevents merge if critical issues |
+Change the configuration with the official CodeRabbit CLI (`coderabbit config`), not by hand: it validates against the schema before saving. On Windows, run it in WSL. `coderabbit config --detailed` changes the review style interactively and can add path guidance. `coderabbit config validate` checks the file.
+
+The earlier version of this file (v5.5.3) used settings that are not in CodeRabbit's schema (`language: r`, `checks`, `focus_areas`, `custom_rules` and others). CodeRabbit could not parse it and ignored it.
 
 ## Using CodeRabbit
 
@@ -152,11 +146,7 @@ CodeRabbit runs as a GitHub App: it reviews pull requests and reports a "CodeRab
 
 ### Status Checks
 
-CodeRabbit adds these status checks to PRs:
-- ✅ **CodeRabbit Review**: Overall review status
-- ✅ **Critical Issues**: Blocks merge if found
-- ✅ **Test Coverage**: Ensures 80%+ coverage
-- ✅ **Security Scan**: No vulnerabilities
+CodeRabbit adds one status check, **CodeRabbit**, showing the review's state. It does not block merging unless it is made a required check in branch protection. Test coverage is measured by `test.yml`, not CodeRabbit.
 
 ## Troubleshooting
 
@@ -165,7 +155,7 @@ CodeRabbit adds these status checks to PRs:
 **Check:**
 1. CodeRabbit app is installed and authorized
 2. Repository has access enabled
-3. `.coderabbit.yaml` file is present in root
+3. `.coderabbit.yaml` is valid (`coderabbit config validate`); an invalid file is ignored
 4. PR has code changes (not just documentation)
 
 **Solution:**
@@ -198,7 +188,7 @@ observe({
 ```
 
 **Option 2: Update configuration**
-Edit `.coderabbit.yaml` to adjust custom rules
+Change the review style or add path guidance with `coderabbit config --detailed` (see [Configuration](#configuration))
 
 **Option 3: Dismiss comment**
 Comment `@coderabbitai ignore` on the specific review comment
@@ -242,33 +232,7 @@ Over time, reviews become more accurate and relevant.
 
 ## Configuration Reference
 
-### Full `.coderabbit.yaml` Structure
-
-```yaml
-language: r
-reviews:
-  auto_review: true
-  level: comprehensive
-checks:
-  r:
-    style_guide: tidyverse
-    anti_patterns: true
-    performance: true
-    security: true
-focus_areas:
-  - Shiny Reactivity
-  - Error Handling
-  - Data Validation
-  - Performance
-  - Security
-  - Testing
-custom_rules:
-  - Shiny-specific checks
-  - Logging validation
-  - Path validation
-```
-
-See `.coderabbit.yaml` for complete configuration.
+The full list of settings is in CodeRabbit's schema: https://www.coderabbit.ai/integrations/schema.v2.json
 
 ## Support
 
@@ -280,7 +244,7 @@ See `.coderabbit.yaml` for complete configuration.
 ### Project Maintainers
 For project-specific questions about CodeRabbit configuration:
 1. Check this document first
-2. Review `.coderabbit.yaml` comments
+2. Run `coderabbit config validate` to check `.coderabbit.yaml`
 3. Consult with project maintainers
 
 ## Version History
