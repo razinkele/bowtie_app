@@ -17,11 +17,16 @@
 .early_log("🚀 Loading application modules...")
 # Try multiple strategies to find the directory containing this file (works when sourced or run via Rscript)
 app_dir <- NULL
-# Strategy 1: commandArgs (if launched via: Rscript --file=app.R)
+# Strategy 1: commandArgs (if launched via: Rscript --file=app.R). Only when
+# the script being run IS app.R: if another script sources app.R (a test
+# runner, CI's `Rscript {0}`), --file names that script, not this one.
 args <- commandArgs(trailingOnly = FALSE)
 file_arg <- grep("^--file=", args, value = TRUE)
 if (length(file_arg)) {
-  app_dir <- dirname(sub("^--file=", "", file_arg[1]))
+  script_path <- sub("^--file=", "", file_arg[1])
+  if (basename(script_path) == "app.R") {
+    app_dir <- dirname(script_path)
+  }
 }
 # Strategy 2: inspect call frames for 'ofile'
 if (is.null(app_dir)) {
