@@ -14,8 +14,6 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
-      # Job-level so the Codecov step's `if` can see whether it is set
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
     steps:
       - name: Checkout code
@@ -97,17 +95,6 @@ jobs:
           else
             echo "Warning: Coverage XML not found"
           fi
-
-      # Skipped until a CODECOV_TOKEN repository secret is added: without it
-      # Codecov rejects uploads from protected branches.
-      - name: Upload coverage to Codecov
-        if: env.CODECOV_TOKEN != ''
-        uses: codecov/codecov-action@v6
-        with:
-          files: tests/coverage.xml
-          token: ${{ env.CODECOV_TOKEN }}
-          fail_ci_if_error: false
-          verbose: true
 
       - name: Upload test results
         uses: actions/upload-artifact@v6

@@ -379,7 +379,7 @@ start_performance_monitor(5)
 **Job** `test` (Ubuntu, R 4.4.3), on pushes to `main`/`develop` and pull requests to `main`:
 - Installs dependencies with `r-lib/actions/setup-r-dependencies`
 - Runs the full testthat suite; fails if any file outside the `known_broken` list (currently empty) has a failure or error
-- Generates coverage with `tests/coverage_runner.R` and uploads it as an artifact (and to Codecov when a `CODECOV_TOKEN` secret is set)
+- Generates coverage with `tests/coverage_runner.R` and uploads it as the `test-results` artifact
 
 ### Docker Containerization
 

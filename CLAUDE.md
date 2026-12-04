@@ -385,7 +385,7 @@ source("tests/testthat/test-bayesian-network.R")
 - **Database Integration Testing**: **NEW** Tests for future database connectivity features
 
 ### Enhanced Test Coverage (Version 5.1)
-- **Unit Tests**: extensive testthat coverage of core R files (precise % tracked via codecov; previous "95%+" claim was unverified)
+- **Unit Tests**: extensive testthat coverage of core R files (precise % in the `test-results` CI artifact, `tests/coverage_report.html`; previous "95%+" claim was unverified)
 - **Integration Tests**: Complete workflow testing with realistic user scenarios
 - **Performance Tests**: Automated benchmarking for datasets up to 10,000+ entries
 - **UI/UX Tests**: Theme compatibility and responsive design validation
@@ -689,7 +689,7 @@ start_performance_monitor(interval_seconds = 5)
 Runs on pushes to `main`/`develop` and on pull requests to `main` (Ubuntu, R 4.4.3):
 - **Dependencies**: `r-lib/actions/setup-r-dependencies` (binary packages, cached); the package list mirrors `global.R` plus test tools
 - **Tests**: the full testthat suite; the job fails if any test file outside the `known_broken` list (currently empty) has a failure or error
-- **Coverage**: `tests/coverage_runner.R` (covr), uploaded as a build artifact; sent to Codecov only when a `CODECOV_TOKEN` secret exists
+- **Coverage**: `tests/coverage_runner.R` (covr), uploaded as the `test-results` build artifact (the project does not use Codecov)
 
 The older `ci-cd-pipeline.yml` (multi-version, performance, security and deployment jobs) was removed in December 2026: it had failed on every run and GitHub had disabled it.
 
