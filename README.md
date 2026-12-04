@@ -569,7 +569,7 @@ The application follows a **modular architecture** with separate files for diffe
 - **Link Generation**: `find_vocabulary_links()` - Intelligent connections
 - **Pathway Analysis**: `find_causal_paths()` - Risk pathway identification
 
-#### `bowtie_bayesian_network.r` - Bayesian Networks
+#### `bowtie_bayesian_network.R` - Bayesian Networks
 - **Network Creation**: `create_bayesian_structure()` - Convert bow-ties to Bayesian networks
 - **Probability Tables**: `create_cpts()` - Conditional probability generation
 - **Inference**: `perform_inference()` - Probabilistic reasoning
@@ -911,7 +911,7 @@ make app
 ├── utils.r                        # Utility functions
 ├── vocabulary.R                   # Vocabulary management
 ├── vocabulary-ai-linker.r         # AI-powered linking
-├── bowtie_bayesian_network.r      # Bayesian analysis
+├── bowtie_bayesian_network.R      # Bayesian analysis
 ├── vocabulary_bowtie_generator.R  # Network generator
 ├── guided_workflow.R              # 8-step guided workflow system
 ├── start_app.R                    # Network-ready launcher script

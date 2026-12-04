@@ -313,10 +313,15 @@ test_that("list_feedback survives multi-element fields (no recycling, no abort)"
 
 test_that("recent_feedback_for filters to this browser BEFORE taking the newest n", {
   dir <- new_fb_dir(); on.exit(unlink(dir, recursive = TRUE))
+  # recent_feedback_for orders by file mtime; files written in one burst can share
+  # an mtime, so set them explicitly (mine oldest, then 1..12 a minute apart).
+  base <- as.POSIXct("2026-03-24 00:00:00", tz = "UTC")
   mine <- write_fb(dir, "FB-20260301-000000-0001", list(timestamp = "2026-03-01 00:00:00"))
+  Sys.setFileTime(file.path(dir, paste0(mine, ".json")), base - 86400)
   for (i in 1:12) {
-    write_fb(dir, sprintf("FB-20260324-0000%02d-%04d", i, i),
-             list(timestamp = sprintf("2026-03-24 00:00:%02d", i), session_id = "zzzz9999"))
+    id <- write_fb(dir, sprintf("FB-20260324-0000%02d-%04d", i, i),
+                   list(timestamp = sprintf("2026-03-24 00:00:%02d", i), session_id = "zzzz9999"))
+    Sys.setFileTime(file.path(dir, paste0(id, ".json")), base + 60 * i)
   }
   got <- recent_feedback_for(my_ids = mine, session_id = "none", feedback_dir = dir)
   expect_equal(length(got), 1L)

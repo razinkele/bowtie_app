@@ -63,8 +63,8 @@ validate_step <- function(step_number, data) {
 #' @param current_lang Current language code
 #' @return List with is_valid (boolean) and message
 validate_text_field <- function(value, field_name, max_length, translation_key = NULL, current_lang = "en") {
-  # Check for empty/NULL
-  if (is.null(value) || nchar(trimws(value)) == 0) {
+  # Check for empty/NULL/NA (a non-scalar value counts as missing)
+  if (is.null(value) || length(value) != 1 || is.na(value) || nchar(trimws(value)) == 0) {
     msg <- if (!is.null(translation_key)) {
       tryCatch(t(translation_key, current_lang), error = function(e) paste("Please enter", field_name))
     } else {
