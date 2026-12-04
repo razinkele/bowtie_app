@@ -373,15 +373,13 @@ start_performance_monitor(5)
 
 ### GitHub Actions Integration
 
-#### CI/CD Pipeline
-**File**: `.github/workflows/ci-cd-pipeline.yml`
+#### R Tests & Coverage
+**File**: `.github/workflows/test.yml`
 
-**Jobs**:
-- `consistency-checks`: Validates consistency fixes and architectural improvements
-- `comprehensive-testing`: Multi-version R testing across environments
-- `performance-testing`: Automated performance regression testing
-- `security-analysis`: Code quality and vulnerability scanning
-- `deployment-preparation`: Automated deployment package creation
+**Job** `test` (Ubuntu, R 4.4.3), on pushes to `main`/`develop` and pull requests to `main`:
+- Installs dependencies with `r-lib/actions/setup-r-dependencies`
+- Runs the full testthat suite; fails if any file outside the `known_broken` list (currently empty) has a failure or error
+- Generates coverage with `tests/coverage_runner.R` and uploads it as an artifact (and to Codecov when a `CODECOV_TOKEN` secret is set)
 
 ### Docker Containerization
 
