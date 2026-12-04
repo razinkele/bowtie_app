@@ -144,7 +144,7 @@ bowtie_app/
 ├── CI/CD and Deployment/
 │   ├── .github/
 │   │   └── workflows/
-│   │       └── ci-cd-pipeline.yml       # GitHub Actions pipeline
+│   │       └── test.yml                 # GitHub Actions: R tests and coverage
 │   │
 │   ├── docker/                         # Docker configuration files
 │   └── deployment/                     # Deployment scripts and configs

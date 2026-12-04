@@ -79,7 +79,6 @@ Update version numbers and edition names in:
 
 ### 5. Update Deployment Files
 - `deployment/DEPLOYMENT_READY.md` - Update version certification
-- `.github/workflows/ci-cd-pipeline.yml` - Update version tags if needed
 - `deployment/Dockerfile` - Update version labels
 
 ### 6. Verify Consistency

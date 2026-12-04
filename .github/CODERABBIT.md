@@ -148,17 +148,7 @@ CodeRabbit categorizes issues:
 
 ## CI/CD Integration
 
-CodeRabbit integrates with the existing CI/CD pipeline:
-
-```yaml
-# In .github/workflows/ci-cd-pipeline.yml
-jobs:
-  coderabbit-check:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Wait for CodeRabbit Review
-        uses: coderabbitai/coderabbit-action@v1
-```
+CodeRabbit runs as a GitHub App: it reviews pull requests and reports a "CodeRabbit" status check next to the R tests from `.github/workflows/test.yml`. No workflow job is needed.
 
 ### Status Checks
 

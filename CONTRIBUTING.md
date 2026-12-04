@@ -423,8 +423,7 @@ bowtie_app/
 │
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml                # Fast CI workflow
-│       └── ci-cd-pipeline.yml    # Advanced CI/CD pipeline
+│       └── test.yml              # R tests and coverage (CI)
 │
 ├── docs/                   # Additional documentation
 ├── www/                    # Static web assets

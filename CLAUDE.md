@@ -685,12 +685,13 @@ start_performance_monitor(interval_seconds = 5)
 
 ### CI/CD Pipeline Integration
 
-#### **GitHub Actions Workflow (`.github/workflows/ci-cd-pipeline.yml`)**
-- **Consistency Validation**: Automated checking of circular dependencies and icon usage
-- **Comprehensive Testing**: Multi-version R testing across different environments
-- **Performance Regression Testing**: Automated performance monitoring
-- **Security Analysis**: Code quality and security vulnerability scanning
-- **Deployment Preparation**: Automated deployment package creation
+#### **GitHub Actions Workflow (`.github/workflows/test.yml`)**
+Runs on pushes to `main`/`develop` and on pull requests to `main` (Ubuntu, R 4.4.3):
+- **Dependencies**: `r-lib/actions/setup-r-dependencies` (binary packages, cached); the package list mirrors `global.R` plus test tools
+- **Tests**: the full testthat suite; the job fails if any test file outside the `known_broken` list (currently empty) has a failure or error
+- **Coverage**: `tests/coverage_runner.R` (covr), uploaded as a build artifact; sent to Codecov only when a `CODECOV_TOKEN` secret exists
+
+The older `ci-cd-pipeline.yml` (multi-version, performance, security and deployment jobs) was removed in December 2026: it had failed on every run and GitHub had disabled it.
 
 #### **Docker Containerization**
 - **Multi-stage Dockerfile**: Optimized for development, testing, and production
