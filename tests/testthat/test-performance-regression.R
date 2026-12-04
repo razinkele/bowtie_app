@@ -6,6 +6,11 @@ library(testthat)
 
 context("Performance Regression Testing")
 
+# global.R, guided_workflow.R and ui.R are read by relative path, and they
+# source their own modules the same way: run this file from the app root.
+# testthat restores the directory when the file finishes.
+withr::local_dir(app_root)
+
 # Helper function to measure memory usage
 get_memory_usage <- function() {
   if (requireNamespace("lobstr", quietly = TRUE)) {

@@ -55,6 +55,8 @@ suppressWarnings(suppressMessages({
   if (!require("jsonlite", quietly = TRUE)) library(jsonlite)
   if (!require("readxl", quietly = TRUE)) library(readxl)
   if (!require("openxlsx", quietly = TRUE)) library(openxlsx)
+  if (!require("shiny", quietly = TRUE)) library(shiny)
+  if (!require("DT", quietly = TRUE)) library(DT)  # DTOutput: guided workflow UI
 }))
 
 # =============================================================================
@@ -82,17 +84,23 @@ source_from_root("helpers/security_helpers.R")
 
 # Phase 4: Core modules
 source_if_needed("utils.R", "generate_environmental_data_fixed")
+source_if_needed("ui_components.R", "validated_text_input")
 source_if_needed("vocabulary.R", "load_vocabulary")
 source_if_needed("causal_knowledge_base.R", "find_kb_connections")
 
-# Phase 5: Guided workflow submodules
+# Phase 5: Translations (the UI generators call t(key, lang); without this,
+# t() resolves to base::t and fails with "unused argument")
+source_if_needed("translations_data.R", "TRANSLATIONS")
+source_if_needed("environmental_scenarios.R", "get_environmental_scenario_choices")
+
+# Phase 6: Guided workflow submodules
 source_if_needed("guided_workflow_config.R", "WORKFLOW_CONFIG")
 source_if_needed("guided_workflow_validation.R", "validate_step_1")
 source_if_needed("guided_workflow_conversion.R", "convert_to_main_data_format")
 tryCatch(source_if_needed("guided_workflow_ui.R", "generate_step1_ui"),
          error = function(e) NULL)
 
-# Phase 6: Bayesian network and generator (optional, may fail without all packages)
+# Phase 7: Bayesian network and generator (optional, may fail without all packages)
 tryCatch(source_if_needed("bowtie_bayesian_network.R", "bowtie_to_bayesian"),
          error = function(e) NULL)
 tryCatch(source_if_needed("vocabulary_bowtie_generator.R", "generate_vocabulary_bowtie"),

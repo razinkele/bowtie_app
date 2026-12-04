@@ -63,23 +63,12 @@ jobs:
             any::microbenchmark
             any::lobstr
 
-      # Fails only when a file OUTSIDE the known-broken list has a failure or
-      # error, so the check catches new regressions while those files are fixed.
-      # Remove a file from the list once it passes in CI.
+      # Fails when any test file outside the known-broken list has a failure or
+      # error. The list is empty: every file passes. To quarantine a file while
+      # it is being fixed, add its name and remove it again once it passes.
       - name: Run tests
         run: |
-          known_broken <- c(
-            'test-consistency-fixes.R',
-            'test-enhanced-themes.R',
-            'test-guided-workflow-integration.R',
-            'test-guided-workflow-ui.R',
-            'test-guided-workflow.R',
-            'test-hierarchical-integration.R',
-            'test-hierarchical-performance.R',
-            'test-hierarchical-selection.R',
-            'test-performance-regression.R',
-            'test-shiny-app.R'
-          )
+          known_broken <- character(0)
           res <- as.data.frame(testthat::test_dir(
             'tests/testthat',
             reporter = testthat::CheckReporter$new(),

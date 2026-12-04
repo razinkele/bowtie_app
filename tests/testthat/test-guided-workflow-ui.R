@@ -6,7 +6,7 @@
 
 library(testthat)
 library(shiny)
-library(rvest)
+load_guided_workflow()  # defines guided_workflow_ui()
 
 # =============================================================================
 # UI GENERATION TESTS
@@ -20,7 +20,7 @@ test_that("Main workflow UI generates correctly", {
   
   ui <- guided_workflow_ui("test")
   
-  expect_s3_class(ui, "shiny.tag")
+  expect_s3_class(ui, c("shiny.tag", "shiny.tag.list"))
   expect_true(length(ui) > 0)
 })
 
@@ -64,8 +64,8 @@ test_that("Step 3 UI includes vocabulary controls", {
   
   html <- as.character(ui)
   
-  expect_match(html, "activity_search", ignore.case = TRUE)
-  expect_match(html, "pressure_search", ignore.case = TRUE)
+  expect_match(html, "activity_group", ignore.case = TRUE)
+  expect_match(html, "pressure_group", ignore.case = TRUE)
   expect_match(html, "add_activity", ignore.case = TRUE)
   expect_match(html, "add_pressure", ignore.case = TRUE)
 })

@@ -415,7 +415,7 @@ test_that("Autosave handles corrupted JSON gracefully", {
     "error"
   })
 
-  expect_equal(result, "error", "Should catch corrupted JSON error")
+  expect_equal(result, "error", info = "Should catch corrupted JSON error")
 })
 
 test_that("Autosave handles very long strings in state", {

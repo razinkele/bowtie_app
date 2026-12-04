@@ -223,55 +223,20 @@ test_that("guided_workflow.R defines persist_current_step_data function", {
 # 3. create_simple_datatable — delete buttons, columns, edge cases
 #
 # create_simple_datatable is defined at the *top level* of guided_workflow.R
-# (before the Shiny module closure), so we read and eval just that function
-# body rather than sourcing the entire file (which would fail without a live
-# Shiny session due to the dependency guard at the top of the file).
+# (before the Shiny module closure). Sourcing the whole file pulls in the
+# entire workflow module, so parse the file and evaluate just that definition:
+# the tests then always exercise the real implementation.
 # =============================================================================
 
-# create_simple_datatable is defined at the top level of guided_workflow.R
-# (lines 112-147) before the Shiny module closure.  Rather than sourcing the
-# entire file (which would fail without a live Shiny session due to the
-# dependency guard), we provide an exact copy of the function here for testing.
-# This copy MUST be kept in sync with the source if the implementation changes.
-if (!exists("create_simple_datatable") && requireNamespace("DT", quietly = TRUE)) {
-  create_simple_datatable <- function(items, column_name, page_length = 25,
-                                      show_search = FALSE, selection = "none",
-                                      enable_delete = TRUE, ns_prefix = "") {
-    if (is.null(items) || length(items) == 0) {
-      dt_data <- setNames(data.frame(character(0), stringsAsFactors = FALSE), column_name)
-      if (enable_delete) dt_data$Action <- character(0)
-    } else {
-      dt_data <- setNames(data.frame(as.character(items), stringsAsFactors = FALSE), column_name)
-      if (enable_delete) {
-        dt_data$Action <- sapply(seq_along(items), function(i) {
-          sprintf(
-            '<button class="btn btn-danger btn-xs" onclick="Shiny.setInputValue(\'%sdelete_item\', {type: \'%s\', index: %d, nonce: Math.random()})"><i class="fa fa-trash"></i></button>',
-            ns_prefix, column_name, i
-          )
-        })
-      }
+if (requireNamespace("DT", quietly = TRUE)) {
+  for (gw_expr in parse(file.path(app_root, "guided_workflow.R"), keep.source = FALSE)) {
+    if (is.call(gw_expr) && identical(gw_expr[[1]], as.name("<-")) &&
+        identical(gw_expr[[2]], as.name("create_simple_datatable"))) {
+      eval(gw_expr)  # defines it in this test file's environment
+      break
     }
-
-    dom_string <- if (show_search) "ftp" else "t"
-
-    DT::datatable(
-      dt_data,
-      options = list(
-        pageLength   = page_length,
-        searching    = show_search,
-        lengthChange = FALSE,
-        info         = show_search,
-        dom          = dom_string,
-        language     = list(emptyTable = "No items added yet"),
-        scrollY      = if (page_length > 15) "400px" else NULL,
-        scrollCollapse = TRUE
-      ),
-      rownames  = FALSE,
-      selection = selection,
-      escape    = FALSE,
-      class     = "cell-border stripe compact"
-    )
   }
+  rm(gw_expr)
 }
 
 # Helper: extract data slot from a DT datatable
@@ -360,16 +325,20 @@ test_that("create_simple_datatable delete button index starts at 1", {
   expect_true(grepl("index: 3", action_html[[3]]))
 })
 
-test_that("create_simple_datatable sets escape=FALSE for HTML rendering", {
+test_that("create_simple_datatable escapes user data and renders only the Action column as HTML", {
   skip_if(!requireNamespace("DT", quietly = TRUE), "DT package not available")
   skip_if(!exists("create_simple_datatable"), "create_simple_datatable could not be loaded")
 
-  dt <- create_simple_datatable(c("Item"), "Col", enable_delete = TRUE)
+  # escape = -2: every column except the 2nd (Action, the delete buttons) is
+  # escaped, so user-entered item names cannot inject HTML
+  dt <- create_simple_datatable(c("<b>Item</b>"), "Col", enable_delete = TRUE)
+  expect_equal(attr(dt$x$options, "escapeIdx"), "\"-2\"",
+               info = "only the Action column should be left unescaped")
 
-  # DT stores escape=FALSE as escapeIdx attribute "false" on dt$x$options
-  escape_idx <- attr(dt$x$options, "escapeIdx")
-  expect_equal(escape_idx, "false",
-               info = "DT escape=FALSE should be reflected as escapeIdx='false' in options attr")
+  # Without delete buttons there is no HTML column: escape everything
+  dt_plain <- create_simple_datatable(c("<b>Item</b>"), "Col", enable_delete = FALSE)
+  expect_equal(attr(dt_plain$x$options, "escapeIdx"), "true",
+               info = "all columns should be escaped when there is no Action column")
 })
 
 # =============================================================================
